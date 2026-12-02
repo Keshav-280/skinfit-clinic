@@ -1223,8 +1223,15 @@ export default function ChatPage() {
     >
       {/* Chat */}
       <div
-        className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
+        className="relative isolate flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
       >
+        {/* Clinic photo as a faint watermark behind the conversation. */}
+        <div
+          aria-hidden
+          data-chat-watermark
+          className="pointer-events-none absolute inset-0 -z-10 rounded-2xl bg-cover bg-center opacity-[0.13]"
+          style={{ backgroundImage: "url(/branding/chat-watermark.webp)" }}
+        />
         <div className="flex items-center justify-between gap-2 px-1 pb-3 sm:px-2">
           <div className="flex min-w-0 items-center gap-3">
             {activeAssistant === "ai" ? (
