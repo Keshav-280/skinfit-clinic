@@ -50,12 +50,12 @@ export function EmailReminderToggle() {
 
   return (
     <section className="rounded-[22px] border border-[#E4E6F0] bg-white p-5 shadow-[0_8px_24px_rgba(30,27,49,0.06)]">
-      <h2 className={patientSectionTitle}>Weekly email reminder</h2>
+      <h2 className={patientSectionTitle}>Email updates</h2>
       {state.available ? (
         <>
           <p className={`mt-1 ${patientMuted}`}>
-            Sent on Sunday at 10 am (India time) to {state.email}, only if your skin scan or weekly
-            questionnaire is pending.
+            Sent to {state.email}: when the clinic team finishes your report, and on Sunday at 10 am
+            (India time) if your skin scan or weekly questionnaire is pending.
           </p>
           <label className="mt-4 flex cursor-pointer items-center gap-3">
             <input
@@ -65,7 +65,7 @@ export function EmailReminderToggle() {
               disabled={busy}
               onChange={(e) => void change(e.target.checked)}
             />
-            <span className="text-sm font-medium text-[#374151]">Email me a weekly reminder</span>
+            <span className="text-sm font-medium text-[#374151]">Send me these emails</span>
           </label>
           {message ? (
             <p className={`mt-2 ${patientMuted}`} role="status">
@@ -75,7 +75,7 @@ export function EmailReminderToggle() {
         </>
       ) : (
         <p className={`mt-1 ${patientMuted}`}>
-          Your account has no email address, so email reminders are not available.
+          Your account has no email address, so email updates are not available.
         </p>
       )}
     </section>

@@ -1223,6 +1223,32 @@
       ]
     },
     {
+      "id": "REPORT-READY-EMAIL",
+      "title": "Patients who opted in are emailed when staff finish their report; the popup and profile switch say so",
+      "source": "4 Dec 2026: 'Yes, build it that way' (report-ready email, opted-in patients only)",
+      "checks": [
+        {
+          "type": "present",
+          "file": "src/lib/scanReview/review.ts",
+          "pattern": "getEmailReminderChoice"
+        },
+        {
+          "type": "present",
+          "file": "components/dashboard/EmailReminderPrompt.tsx",
+          "pattern": "finishes your report"
+        },
+        {
+          "type": "present",
+          "file": "components/dashboard/EmailReminderToggle.tsx",
+          "pattern": "finishes your report"
+        },
+        {
+          "type": "manual",
+          "how": "After deploy: submit one staff review for an opted-in test account and confirm the email arrives."
+        }
+      ]
+    },
+    {
       "id": "REMINDER-OPT-IN",
       "title": "Weekly reminders go only to patients who said yes in the popup or profile; Sunday 10 am IST; only pending items; says how to stop",
       "source": "25 Nov: 'keep Sunday 10 a.m.', 'don't send the mails to every user... a pop-up... only those users will get the reminders and emails'",

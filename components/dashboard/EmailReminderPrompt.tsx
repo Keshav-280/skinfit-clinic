@@ -93,10 +93,10 @@ export function EmailReminderPrompt({ hasScans }: { hasScans: boolean }) {
           <Mail className="h-5 w-5" />
         </span>
         <h2 id="email-reminder-title" className="mt-4 font-serif text-xl font-semibold text-[#1E1B31]">
-          Want a weekly reminder by email?
+          Want email updates?
         </h2>
         <p className="mt-2 text-sm leading-snug text-[#6B7280]">
-          Every Sunday at 10 am, we will remind you if your skin scan or weekly questionnaire is still pending.
+          We will email you when the clinic team finishes your report, and on Sunday at 10 am if your skin scan or weekly questionnaire is still pending.
         </p>
         <p className="mt-2 break-all text-sm font-semibold text-[#1E1B31]">{email}</p>
         {error ? (
@@ -110,7 +110,7 @@ export function EmailReminderPrompt({ hasScans }: { hasScans: boolean }) {
           onClick={() => void answer(true)}
           className="mt-6 w-full rounded-xl bg-[#1E1B31] py-3.5 text-sm font-bold text-white transition hover:bg-[#1E1B31]/90 disabled:opacity-60"
         >
-          Yes, remind me
+          Yes, email me
         </button>
         <button
           type="button"
