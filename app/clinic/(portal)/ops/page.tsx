@@ -29,6 +29,9 @@ export default async function ClinicOpsPage() {
           Scan reviews: {reviews.waiting} waiting
           {reviews.overdue > 0 ? `, ${reviews.overdue} overdue` : ""}
         </Link>
+        <Link href="/clinic/ops/usage" className="text-sm font-semibold text-[#2B2F63] underline">
+          Usage report
+        </Link>
         <Link href="/clinic/ops/scans" className="text-sm font-semibold text-[#2B2F63] underline">
           Scan inspector: view annotations and raw scores
         </Link>

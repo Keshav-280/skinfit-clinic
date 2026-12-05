@@ -1249,6 +1249,104 @@
       ]
     },
     {
+      "id": "CHAT-KNOWS-REVIEW",
+      "title": "The chat says when a scan is waiting for the clinic team (up to 48 hours) or needs a retake, and never guesses its result",
+      "source": "4 Dec 2026: 'yes, start with the chat'",
+      "checks": [
+        {
+          "type": "present",
+          "file": "app/api/ai/chat/route.ts",
+          "pattern": "chatReviewStatusLine"
+        },
+        {
+          "type": "test",
+          "file": "src/lib/scanReview/chatStatus.test.ts"
+        },
+        {
+          "type": "manual",
+          "how": "After deploy: with a scan waiting on a test account, ask the chat 'where is my report?' and confirm it says the team is reviewing it and gives no scores for it."
+        }
+      ]
+    },
+    {
+      "id": "USAGE-REPORT",
+      "title": "Staff-only usage report in the clinic Ops portal; the founder's own testing accounts are never counted",
+      "source": "4 Dec 2026: 'build a usage report... the one that I am doing for the testing from my email ID are not included'",
+      "checks": [
+        {
+          "type": "present",
+          "file": "src/lib/usage/summary.ts",
+          "pattern": "TEST_ACCOUNT_EMAILS"
+        },
+        {
+          "type": "present",
+          "file": "src/lib/usage/load.ts",
+          "pattern": "testAccountIds"
+        },
+        {
+          "type": "present",
+          "file": "app/clinic/(portal)/ops/page.tsx",
+          "pattern": "/clinic/ops/usage"
+        },
+        {
+          "type": "test",
+          "file": "src/lib/usage/summary.test.ts"
+        },
+        {
+          "type": "manual",
+          "how": "After deploy: open Ops > Usage report as staff; confirm it loads, says how many testing accounts are left out, and the numbers look believable."
+        }
+      ]
+    },
+    {
+      "id": "SERVER-ALERTS",
+      "title": "The founder is emailed when the website, scanning, disk, nightly backup, OpenAI credit or phone OTP SMS balance breaks, and once when it recovers",
+      "source": "4 Dec 2026: 'Yes, build the alert... OpenAI credits... AWS... so that we don't have a downtime'; 5 Dec 2026: 'I want to check for phone OTP as well'",
+      "checks": [
+        {
+          "type": "present",
+          "file": "scripts/monitor-alert.cjs",
+          "pattern": "dev/wallet"
+        },
+        {
+          "type": "present",
+          "file": "scripts/monitor-alert.cjs",
+          "pattern": "insufficient_quota"
+        },
+        {
+          "type": "present",
+          "file": "scripts/monitor.sh",
+          "pattern": "ALERT_EMAIL"
+        },
+        {
+          "type": "test",
+          "file": "src/lib/serverMonitor.test.ts"
+        },
+        {
+          "type": "manual",
+          "how": "On the server: run 'monitor.sh test' and confirm the email; run monitor.sh once and confirm the state file is {} when all is well; add the 5 minute cron line and its log file."
+        }
+      ]
+    },
+    {
+      "id": "HOME-SCORE-WORDING",
+      "title": "The score screen states the score out of 100 and the change in points, never out of 10, as a percentage or as this week",
+      "source": "5 Dec 2026: 'check once if everything is working fine' (found on the live score screen)",
+      "checks": [
+        { "type": "present", "file": "components/dashboard/SkinDNACard.tsx", "pattern": "/100 - steady routine" },
+        { "type": "present", "file": "components/dashboard/PatientDashboardDesktop.tsx", "pattern": "Your skin score is up" }
+      ]
+    },
+    {
+      "id": "REPORT-WRITER-MISTAKES",
+      "title": "The report writer is told the three mistakes the checker rejects (cause as fact, more than the data shows, too many numbers); the checker itself is not loosened",
+      "source": "5 Dec 2026: 'yes fix the report checks' (all four drafts of a live report were rejected)",
+      "checks": [
+        { "type": "present", "file": "src/lib/report/houseRules.ts", "pattern": "THREE MISTAKES THAT GET A REPORT THROWN AWAY" },
+        { "type": "manual", "how": "After deploy, open an update report that has no written text, wait a few minutes, and confirm the text appears; check the server log for [verified:update-report]." }
+      ]
+    },
+    {
       "id": "REMINDER-OPT-IN",
       "title": "Weekly reminders go only to patients who said yes in the popup or profile; Sunday 10 am IST; only pending items; says how to stop",
       "source": "25 Nov: 'keep Sunday 10 a.m.', 'don't send the mails to every user... a pop-up... only those users will get the reminders and emails'",

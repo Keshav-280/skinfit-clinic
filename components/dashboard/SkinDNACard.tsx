@@ -509,7 +509,7 @@ function buildInsightMessages(input: {
   lastScanAt?: string | null;
   skinType?: string | null;
   primaryConcern?: string | null;
-  overallTen: number;
+  overall: number;
   improvementDetail: string;
 }): string[] {
   const lines: string[] = [];
@@ -524,7 +524,7 @@ function buildInsightMessages(input: {
     lines.push(input.improvementDetail);
   }
   lines.push(
-    `Overall sits at ${input.overallTen}/10 - steady routine moves this more than a single scan`
+    `Overall sits at ${input.overall}/100 - steady routine moves this more than a single scan`
   );
 
   const days = daysSinceScan(input.lastScanAt);
@@ -911,7 +911,7 @@ export function SkinDNACard({
     lastScanAt,
     skinType,
     primaryConcern,
-    overallTen: scoreOutOfHundred(kaiSkinScore),
+    overall: scoreOutOfHundred(kaiSkinScore),
     improvementDetail: improvement.detail,
   });
   const headlineMessage = useRotatingMessage(insightMessages, 5000);

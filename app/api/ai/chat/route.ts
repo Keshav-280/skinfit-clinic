@@ -27,6 +27,8 @@ import { scanDisplayResolvedFromRow } from "@/src/lib/resolveScanDisplayScores";
 import { formatKaiReferences, retrieveKaiReferences } from "@/src/lib/kaiKnowledge";
 import { KAI_SYSTEM_PROMPT } from "@/src/lib/kaiPersona";
 import { KAI_BOOKING_TOOLS, runKaiBookingTool } from "@/src/lib/chatBooking";
+import { chatReviewStatusLine } from "@/src/lib/scanReview/chatStatus";
+import { patientReviewState } from "@/src/lib/scanReview/review";
 import type { ChatCompletionMessageParam } from "openai/resources/chat/completions";
 
 type AssistantId = "ai" | "doctor" | "support";
@@ -232,6 +234,7 @@ function buildPatientContext(params: {
   upcomingEvents: Array<ChatScheduleEvent>;
   nextAppointment: ChatAppointment | undefined;
   reminders: Array<ChatReminder>;
+  reviewLine: string;
 }) {
   const {
     userName,
@@ -245,6 +248,7 @@ function buildPatientContext(params: {
     upcomingEvents,
     nextAppointment,
     reminders,
+    reviewLine,
   } = params;
 
   const latestExtra = latestScan
@@ -258,7 +262,9 @@ function buildPatientContext(params: {
 
   const latestScanLine = latestScan
     ? `Latest scan (${formatScanCreatedForContext(latestScan.createdAt)} clinic local, id ${latestScan.id}${latestScan.scanName ? ` "${truncate(latestScan.scanName, 40)}"` : ""}): skin scores 0-100 as shown to the patient in the app (higher = better) - ${shownScoresText(latestScan)}. AI summary: ${truncate(latestScan.aiSummary ?? "N/A", 220)}${latestExtra ? ` ${latestExtra}` : ""}`
-    : `No scans found yet.`;
+    : reviewLine
+      ? `No reviewed scans yet.`
+      : `No scans found yet.`;
 
   const recentScansLines =
     recentScans.length > 0
@@ -334,6 +340,7 @@ function buildPatientContext(params: {
   return [
     `Patient: ${userName}`,
     ``,
+    ...(reviewLine ? [reviewLine, ``] : []),
     latestScanLine,
     ``,
     `Recent scans: 0-100 summary metrics below mean better skin; separate "Clinical model (1-5)" means higher = more concern. Lines may include findings map (approximate face positions).\n${recentScansLines}`,
@@ -614,6 +621,14 @@ export async function POST(req: Request) {
   const routineAmLabels = coerceRoutinePlanList(user?.routinePlanAmItems);
   const routinePmLabels = coerceRoutinePlanList(user?.routinePlanPmItems);
 
+  // A review lookup problem must never stop the patient getting an answer.
+  const reviewLine = await patientReviewState(userId)
+    .then(chatReviewStatusLine)
+    .catch((err) => {
+      console.warn("[kai] review status skipped", err instanceof Error ? err.message : err);
+      return "";
+    });
+
   const patientContext = buildPatientContext({
     userName: (user?.name ?? "").trim().split(/\s+/)[0] || "Patient",
     recentCheckins,
@@ -626,6 +641,7 @@ export async function POST(req: Request) {
     upcomingEvents,
     nextAppointment,
     reminders,
+    reviewLine,
   });
 
   const systemPrompt = ASSISTANT_SYSTEM[normalizedAssistant];

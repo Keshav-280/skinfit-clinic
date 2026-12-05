@@ -170,7 +170,7 @@ This example shows a hard case: a dip in the client's main concern, with no chec
     "movement": "holding",
     "headline": "Breakouts need attention, and the rest is steady"
   },
-  "summary": "Hi Drish. Your breakouts dipped this week, from 80 to 72, so a few more pimples are showing. You told us your skin is combination and acne-prone, so a gentle, steady routine works better than adding many products. One week is a small window, and your other skin areas held steady or edged up. Keep the steps below for a week and we will compare on your next scan.",
+  "summary": "Hi Drish. Your breakouts dipped this week, from 80 to 72, so a few more pimples are showing. You told us your skin is combination and acne-prone, so a gentle, steady routine tends to work better than adding many products. One week is a small window, and your other skin areas held steady or edged up. Keep the steps below for a week and we will compare on your next scan.",
   "parameters": [
     {
       "key": "active_acne",
@@ -197,17 +197,17 @@ This example shows a hard case: a dip in the client's main concern, with no chec
     {
       "parameter": "active_acne",
       "title": "Cleanse gently morning and night, and after sweating",
-      "detail": "Your breakouts are at 72 out of 100. On combination, acne-prone skin, a mild cleanse twice a day and a light moisturiser afterwards keeps your skin barrier steady. Leave spots alone."
+      "detail": "Your breakouts are at 72 out of 100. On combination, acne-prone skin, a mild cleanse twice a day and a light moisturiser afterwards may help keep your skin barrier steady. Leave spots alone."
     },
     {
       "parameter": "acne_scars",
       "title": "Wear sunscreen before you step out each day",
-      "detail": "Your acne marks are at 80 out of 100, and sun keeps marks darker for longer. Put sunscreen on before you leave and reapply after lunch on outdoor days."
+      "detail": "Your acne marks are at 80 out of 100, and sun may keep marks darker for longer. Put sunscreen on before you leave and reapply after lunch on outdoor days."
     },
     {
       "parameter": "sagging_volume",
       "title": "Keep a regular bedtime through the week",
-      "detail": "Firmness and elasticity are at 77 out of 100 and take about twelve weeks to show change. Steady sleep and enough water support your collagen."
+      "detail": "Firmness and elasticity are at 77 out of 100 and take about twelve weeks to show change. Steady sleep and enough water may help your collagen."
     }
   ],
   "next_step": {

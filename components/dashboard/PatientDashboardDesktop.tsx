@@ -871,7 +871,9 @@ export function PatientDashboardDesktop({
     }
     const delta = data.weeklyDeltaScore ?? 0;
     if (data.weeklyDeltaMeaningful && delta > 0) {
-      return `Your skin improved ${Math.abs(Math.round(delta))}% this week.`;
+      // The change is in points and may be measured against older scans, so no "%" or "this week".
+      const points = Math.abs(Math.round(delta));
+      return `Your skin score is up ${points} ${points === 1 ? "point" : "points"}.`;
     }
     if (data.weeklyDeltaMeaningful && delta < 0) {
       return "Let's turn things around this week.";

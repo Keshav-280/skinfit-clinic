@@ -81,7 +81,7 @@ Return valid JSON only. No markdown fences. The example shows the shape and the 
     {
       "parameter": "pigmentation",
       "title": "Put sunscreen on before you step out",
-      "detail": "Your dark spots are at 58 out of 100, and sun can make them stay darker. Apply sunscreen before you leave and again after lunch on days you are outdoors."
+      "detail": "Your dark spots are at 58 out of 100, and sun may make them stay darker. Apply sunscreen before you leave and again after lunch on days you are outdoors."
     },
     {
       "parameter": "under_eye",
@@ -91,7 +91,7 @@ Return valid JSON only. No markdown fences. The example shows the shape and the 
     {
       "parameter": "acne_scars",
       "title": "Cleanse gently twice a day, without scrubbing",
-      "detail": "Your acne marks are at 70 out of 100. Scrubbing can leave marks darker, so use a mild cleanser and let pimples settle on their own."
+      "detail": "Your acne marks are at 70 out of 100. Scrubbing may leave marks darker, so use a mild cleanser and let pimples settle on their own."
     }
   ],
   "next_step": {
