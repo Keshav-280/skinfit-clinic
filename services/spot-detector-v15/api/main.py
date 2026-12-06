@@ -10,7 +10,7 @@ import numpy as np
 from fastapi import FastAPI, File, Header, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 
-from api.detector import analyze
+from api.detector import analyze, under_eye_curves
 
 API_KEY = os.getenv("API_KEY", "")
 
@@ -68,3 +68,20 @@ async def analyze_endpoint(
             "scar": scar_count,
         },
     }
+
+
+@app.post("/under-eye")
+async def under_eye_endpoint(
+    file: UploadFile = File(...),
+    x_api_key: str | None = Header(default=None),
+):
+    """Under-eye lines only, for staff-reviewed scans where staff did not mark them."""
+    if API_KEY and x_api_key != API_KEY:
+        raise HTTPException(status_code=401, detail="Invalid or missing X-API-Key")
+    data = await file.read()
+    if len(data) > 20 * 1024 * 1024:
+        raise HTTPException(status_code=400, detail="Image too large (max 20MB)")
+    bgr = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR)
+    if bgr is None:
+        raise HTTPException(status_code=400, detail="Could not decode image")
+    return {"curves": under_eye_curves(bgr)}

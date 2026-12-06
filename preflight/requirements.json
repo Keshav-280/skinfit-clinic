@@ -1347,6 +1347,18 @@
       ]
     },
     {
+      "id": "UNDER-EYE-AUTO",
+      "title": "A staff-reviewed scan sent with no under-eye mark gets the model's under-eye lines on the front photo; staff marks win; model marks are stored as auto; a detector fault never blocks the send",
+      "source": "6 Dec 2026: 'for under eye, I want our current AI model to be used even when I am clicking submit and send to patient'",
+      "checks": [
+        { "type": "present", "file": "src/lib/scanReview/review.ts", "pattern": "withModelUnderEye" },
+        { "type": "present", "file": "src/lib/staffReview/underEye.ts", "pattern": "auto: true" },
+        { "type": "present", "file": "services/spot-detector-v15/api/main.py", "pattern": "/under-eye" },
+        { "type": "present", "file": "public/skin-review-tool.html", "pattern": "the AI marks it on the front photo" },
+        { "type": "manual", "how": "After deploy (rebuild web AND spot-detector), send a test scan without under-eye marks and confirm the lines on the patient's photo and the 'under-eye model marks' server log line." }
+      ]
+    },
+    {
       "id": "REMINDER-OPT-IN",
       "title": "Weekly reminders go only to patients who said yes in the popup or profile; Sunday 10 am IST; only pending items; says how to stop",
       "source": "25 Nov: 'keep Sunday 10 a.m.', 'don't send the mails to every user... a pop-up... only those users will get the reminders and emails'",
@@ -1447,7 +1459,7 @@
     },
     {
       "id": "STAFF-SCORES",
-      "title": "Scores and markings come only from staff (AI score is a reference for staff); patients see exactly the staff numbers, overall = average of six; AI writes only the text; staff-scored scans are never compared with old AI scores; one separate login for the review pages with the password only on the server",
+      "title": "Scores and markings come only from staff, except under-eye lines staff left unmarked (UNDER-EYE-AUTO), (AI score is a reference for staff); patients see exactly the staff numbers, overall = average of six; AI writes only the text; staff-scored scans are never compared with old AI scores; one separate login for the review pages with the password only on the server",
       "source": "28 Nov: 'AI but it will not have scores and annotations, those will come solely from staff'; 'show the exact scores'; 'separate portal'; 'common login'",
       "checks": [
         {

@@ -883,6 +883,18 @@ def detect_dark_circles(bgr, pts):
     return detections
 
 
+def under_eye_curves(bgr):
+    """Just the under-eye lines, as fractions of the photo. Empty when none are dark enough."""
+    h, w = bgr.shape[:2]
+    pts = get_landmarks(bgr)
+    if pts is None:
+        return []
+    return [
+        [{"x": round(x / w, 4), "y": round(y / h, 4)} for x, y in d["contour"]]
+        for d in detect_dark_circles(bgr, pts)
+    ]
+
+
 def detect_ml(bgr, skin_mask=None, max_radius_px=65, pts=None):
     yolo_dets = detect_with_yolo(bgr)
     roboflow_dets = detect_with_roboflow(bgr)
