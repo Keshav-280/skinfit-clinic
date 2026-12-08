@@ -883,16 +883,13 @@ def detect_dark_circles(bgr, pts):
     return detections
 
 
-def under_eye_curves(bgr):
-    """Just the under-eye lines, as fractions of the photo. Empty when none are dark enough."""
-    h, w = bgr.shape[:2]
-    pts = get_landmarks(bgr)
-    if pts is None:
-        return []
-    return [
-        [{"x": round(x / w, 4), "y": round(y / h, 4)} for x, y in d["contour"]]
-        for d in detect_dark_circles(bgr, pts)
-    ]
+def annotate_under_eye(bgr):
+    """Only the under-eye part of analyze(): the same detector and the same crescent drawing."""
+    out = bgr.copy()
+    dets = detect_dark_circles(bgr, get_landmarks(bgr))
+    for d in dets:
+        draw_dashed_crescent(out, d["contour"], (0, 0, 255), 3, 7, 5)
+    return out, len(dets)
 
 
 def detect_ml(bgr, skin_mask=None, max_radius_px=65, pts=None):

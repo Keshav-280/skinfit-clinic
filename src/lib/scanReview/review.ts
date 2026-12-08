@@ -20,7 +20,7 @@ import { ensureScanReviewSchema } from "@/src/lib/scanReview/hold";
 import { publishScan, type PendingScan } from "@/src/lib/scanReview/publish";
 import { POSE_OF_VIEW, staffScanFromPending } from "@/src/lib/staffReview/build";
 import { drawShapesOnPhoto } from "@/src/lib/staffReview/draw";
-import { withModelUnderEye } from "@/src/lib/staffReview/underEye";
+import { modelUnderEyePhoto } from "@/src/lib/staffReview/underEye";
 import {
   MAX_NOTE,
   readSixScores,
@@ -307,7 +307,7 @@ export async function submitStaffReview(opts: {
   if (reviewer.length < 2) throw new ReviewError("Enter your name before submitting.");
   const six = readSixScores(opts.scores);
   if (!("scores" in six)) throw new ReviewError(`Give a score from 1 to 100 for: ${six.missing.join(", ")}.`);
-  const staffShapes = sanitizeShapes(opts.shapes);
+  const shapes = sanitizeShapes(opts.shapes);
   const note = typeof opts.note === "string" ? opts.note.trim().slice(0, MAX_NOTE) : "";
   await ensureScanReviewSchema(db);
 
@@ -328,7 +328,7 @@ export async function submitStaffReview(opts: {
   }
 
   const userId = String(claimed.user_id);
-  const submitted = { scores: six.scores, note, shapes: staffShapes, reviewer, reviewedAt: new Date().toISOString() };
+  const submitted = { scores: six.scores, note, shapes, reviewer, reviewedAt: new Date().toISOString() };
   let scanId: number;
   try {
     const pending = claimed.package as PendingScan | null;
@@ -338,14 +338,15 @@ export async function submitStaffReview(opts: {
       const res = await reviewPhoto(opts.id, view);
       return res?.ok ? Buffer.from(await res.arrayBuffer()) : null;
     };
-    // Staff left the under-eyes unmarked: the model marks them on the front photo.
-    submitted.shapes = await withModelUnderEye(staffShapes, () => readPhoto("front"));
+    // Staff left the under-eyes unmarked: the detector draws its crescents on the front photo.
+    const underEye = await modelUnderEyePhoto(shapes, () => readPhoto("front"));
 
     const marked: Record<string, string> = {};
     for (const view of VIEWS) {
-      const mine = submitted.shapes.filter((s) => s.view === view);
-      if (mine.length === 0) continue;
-      const photo = await readPhoto(view);
+      const mine = shapes.filter((s) => s.view === view);
+      const base = view === "front" ? underEye : null;
+      if (mine.length === 0 && !base) continue;
+      const photo = base ?? (await readPhoto(view));
       if (!photo) throw new ReviewError(`The ${view} photo could not be read. Try again.`);
       const jpeg = await drawShapesOnPhoto(photo, mine);
       const stored = await getStorage().upload("masks", `staff-${opts.id}-${view}.jpg`, jpeg, "image/jpeg");

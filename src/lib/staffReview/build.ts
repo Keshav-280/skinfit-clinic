@@ -1,7 +1,7 @@
 /**
  * Builds the scan the patient receives from the held analysis and the staff review. The model's
  * scores, markings, masks and sentence are left behind (they stay in the review record only). One exception: under-eye lines staff did not mark
- * (see underEye.ts), which arrive here as part of the review's shapes.
+ * (see underEye.ts), which the detector draws on the front photo.
  */
 import type { PendingScan } from "@/src/lib/scanReview/publish";
 import {

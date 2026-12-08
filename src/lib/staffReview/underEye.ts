@@ -1,49 +1,44 @@
 /**
- * When staff send a scan without marking the under-eyes, the spot detector's under-eye model marks
- * them on the front photo. Staff markings always win. A detector fault never blocks the send.
+ * When staff send a scan without marking the under-eyes, the spot detector draws them on the front
+ * photo, exactly as it does on model-only reports. Staff markings are painted on top afterwards.
+ * Staff under-eye marks always win. A detector fault never blocks the send.
  */
 import sharp from "sharp";
 import { getFaceAnalysisServiceSecret } from "@/src/lib/faceAnalysisEnv";
-import { sanitizeShapes, type StaffShape } from "@/src/lib/staffReview/model";
+import type { StaffShape } from "@/src/lib/staffReview/model";
 
-/** `auto` is kept in the stored review so model marks are never mistaken for staff labels. */
-export type SentShape = StaffShape & { auto?: true };
-
-async function modelCurves(photo: Buffer, baseUrl: string): Promise<SentShape[]> {
-  // Same orientation as the photo the marks are painted on.
-  const upright = await sharp(photo).rotate().jpeg({ quality: 92 }).toBuffer();
-  const form = new FormData();
-  form.append("file", new File([new Uint8Array(upright)], "front.jpg", { type: "image/jpeg" }));
-  const secret = getFaceAnalysisServiceSecret();
-  const res = await fetch(`${baseUrl.replace(/\/$/, "")}/under-eye`, {
-    method: "POST",
-    body: form,
-    headers: secret ? { "X-API-Key": secret } : {},
-    signal: AbortSignal.timeout(30_000),
-  });
-  if (!res.ok) throw new Error(`under-eye model responded ${res.status}`);
-  const body = (await res.json()) as { curves?: unknown };
-  const curves = Array.isArray(body.curves) ? body.curves : [];
-  return sanitizeShapes(
-    curves.map((points) => ({ view: "front", area: "under_eye", type: "curve", points }))
-  ).map((s) => ({ ...s, auto: true as const }));
-}
-
-export async function withModelUnderEye(
+/** The front photo with the detector's crescents, or null when it should not or could not draw. */
+export async function modelUnderEyePhoto(
   staffShapes: StaffShape[],
   frontPhoto: () => Promise<Buffer | null>
-): Promise<SentShape[]> {
-  if (staffShapes.some((s) => s.area === "under_eye")) return staffShapes;
+): Promise<Buffer | null> {
+  if (staffShapes.some((s) => s.area === "under_eye")) return null;
   const baseUrl = process.env.SPOT_DETECTOR_SERVICE_URL?.trim();
-  if (!baseUrl) return staffShapes;
+  if (!baseUrl) return null;
   try {
     const photo = await frontPhoto();
-    if (!photo) return staffShapes;
-    const added = await modelCurves(photo, baseUrl);
-    console.info("under-eye model marks", { count: added.length });
-    return [...staffShapes, ...added];
+    if (!photo) return null;
+    // Upright and at the size the patient gets, so the dashes are not shrunk afterwards.
+    const upright = await sharp(photo)
+      .rotate()
+      .resize({ width: 1400, height: 1400, fit: "inside", withoutEnlargement: true })
+      .jpeg({ quality: 92 })
+      .toBuffer();
+    const form = new FormData();
+    form.append("file", new File([new Uint8Array(upright)], "front.jpg", { type: "image/jpeg" }));
+    const secret = getFaceAnalysisServiceSecret();
+    const res = await fetch(`${baseUrl.replace(/\/$/, "")}/under-eye`, {
+      method: "POST",
+      body: form,
+      headers: secret ? { "X-API-Key": secret } : {},
+      signal: AbortSignal.timeout(30_000),
+    });
+    if (!res.ok) throw new Error(`under-eye model responded ${res.status}`);
+    const body = (await res.json()) as { eyes?: number; annotated_b64?: string | null };
+    console.info("under-eye model marks", { eyes: body.eyes ?? 0 });
+    return body.annotated_b64 ? Buffer.from(body.annotated_b64, "base64") : null;
   } catch (e) {
     console.warn("under-eye model skipped", e instanceof Error ? e.message : e);
-    return staffShapes;
+    return null;
   }
 }

@@ -1348,11 +1348,11 @@
     },
     {
       "id": "UNDER-EYE-AUTO",
-      "title": "A staff-reviewed scan sent with no under-eye mark gets the model's under-eye lines on the front photo; staff marks win; model marks are stored as auto; a detector fault never blocks the send",
+      "title": "A staff-reviewed scan sent with no under-eye mark gets the model's dashed red under-eye crescents on the front photo; drawn by the report detector's own crescent function; staff marks win; a detector fault never blocks the send",
       "source": "6 Dec 2026: 'for under eye, I want our current AI model to be used even when I am clicking submit and send to patient'",
       "checks": [
-        { "type": "present", "file": "src/lib/scanReview/review.ts", "pattern": "withModelUnderEye" },
-        { "type": "present", "file": "src/lib/staffReview/underEye.ts", "pattern": "auto: true" },
+        { "type": "present", "file": "src/lib/scanReview/review.ts", "pattern": "modelUnderEyePhoto" },
+        { "type": "present", "file": "services/spot-detector-v15/api/spot_v18.py", "pattern": "def annotate_under_eye" },
         { "type": "present", "file": "services/spot-detector-v15/api/main.py", "pattern": "/under-eye" },
         { "type": "present", "file": "public/skin-review-tool.html", "pattern": "the AI marks it on the front photo" },
         { "type": "manual", "how": "After deploy (rebuild web AND spot-detector), send a test scan without under-eye marks and confirm the lines on the patient's photo and the 'under-eye model marks' server log line." }

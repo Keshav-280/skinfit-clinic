@@ -10,7 +10,7 @@ import numpy as np
 from fastapi import FastAPI, File, Header, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 
-from api.detector import analyze, under_eye_curves
+from api.detector import analyze, annotate_under_eye
 
 API_KEY = os.getenv("API_KEY", "")
 
@@ -75,7 +75,7 @@ async def under_eye_endpoint(
     file: UploadFile = File(...),
     x_api_key: str | None = Header(default=None),
 ):
-    """Under-eye lines only, for staff-reviewed scans where staff did not mark them."""
+    """The photo with only the under-eye crescents, for staff-reviewed scans with no under-eye mark."""
     if API_KEY and x_api_key != API_KEY:
         raise HTTPException(status_code=401, detail="Invalid or missing X-API-Key")
     data = await file.read()
@@ -84,4 +84,8 @@ async def under_eye_endpoint(
     bgr = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR)
     if bgr is None:
         raise HTTPException(status_code=400, detail="Could not decode image")
-    return {"curves": under_eye_curves(bgr)}
+    out, eyes = annotate_under_eye(bgr)
+    if not eyes:
+        return {"eyes": 0, "annotated_b64": None}
+    _, jpeg = cv2.imencode(".jpg", out, [cv2.IMWRITE_JPEG_QUALITY, 92])
+    return {"eyes": eyes, "annotated_b64": base64.b64encode(jpeg.tobytes()).decode()}
