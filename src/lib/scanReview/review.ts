@@ -28,6 +28,7 @@ import {
   readStaffReview,
   REVIEW_HOURS,
   sanitizeShapes,
+  type EyeMark,
   STAFF_AREAS,
   VIEWS,
   type PhotoView,
@@ -329,8 +330,8 @@ export async function submitStaffReview(opts: {
   }
 
   const userId = String(claimed.user_id);
-  const submitted: { scores: typeof six.scores; note: string; shapes: typeof shapes; reviewer: string; reviewedAt: string; where?: MarkedAreas } =
-    { scores: six.scores, note, shapes, reviewer, reviewedAt: new Date().toISOString() };
+  const submitted: { scores: typeof six.scores; note: string; shapes: typeof shapes; reviewer: string; reviewedAt: string; where?: MarkedAreas; underEye?: EyeMark[]; layered: true } =
+    { scores: six.scores, note, shapes, reviewer, reviewedAt: new Date().toISOString(), layered: true };
   let scanId: number;
   try {
     const pending = claimed.package as PendingScan | null;
@@ -343,13 +344,17 @@ export async function submitStaffReview(opts: {
     // Staff left the under-eyes unmarked: the detector draws its crescents on the front photo.
     const underEye = await modelUnderEyePhoto(shapes, () => readPhoto("front"));
 
+    // The report gets the clean photo and these positions separately, and draws what it needs.
+    // (The painted copies below are for the PDF and the older screens.)
+    if (underEye) submitted.underEye = underEye.eyes;
+
     // Which parts of the face the staff marks sit on, for the report's "Where" line.
     submitted.where = await faceAreasOfMarks(shapes, readPhoto);
 
     const marked: Record<string, string> = {};
     for (const view of VIEWS) {
       const mine = shapes.filter((s) => s.view === view);
-      const base = view === "front" ? underEye : null;
+      const base = view === "front" ? (underEye?.photo ?? null) : null;
       if (mine.length === 0 && !base) continue;
       const photo = base ?? (await readPhoto(view));
       if (!photo) throw new ReviewError(`The ${view} photo could not be read. Try again.`);

@@ -20,6 +20,8 @@ import type {
 } from "@/src/lib/scanDetectionRegions";
 import type { KaiGradeTone } from "@/src/lib/kaiReportMapping";
 import { ReportGradeRing } from "./ReportGradeRing";
+import { ZoomStage } from "./ZoomStage";
+import { areaOfConcern, bestPhotoFor, marksOn, type ZoomMarks } from "@/src/lib/report/markZoom";
 
 export type FaceMapChip = {
   id: Exclude<ConcernChipId, "all">;
@@ -40,7 +42,9 @@ export type FaceMapCover = {
 };
 
 type FaceMapSectionProps = {
-  scanImages: Array<{ url: string; label: string; poseId?: string }>;
+  scanImages: Array<{ url: string; rawUrl?: string; label: string; poseId?: string }>;
+  /** Staff marks. When present, choosing a concern zooms to its marks only. */
+  zoomMarks?: ZoomMarks | null;
   detectionRegions?: DetectionRegion[];
   /** Per-pose acne detections; falls back to `detectionRegions` (centre) when absent. */
   detectionRegionsByPose?: Record<string, DetectionRegion[]>;
@@ -113,6 +117,7 @@ function poseForLabel(label: string, poseId: string | undefined, index: number):
 
 export function FaceMapSection({
   scanImages,
+  zoomMarks,
   detectionRegions = [],
   detectionRegionsByPose,
   wrinkleLines = [],
@@ -137,6 +142,7 @@ export function FaceMapSection({
   const [aspect, setAspect] = useState<number | null>(null);
   const [photoReady, setPhotoReady] = useState(false);
   const swipeStartX = useRef<number | null>(null);
+  const topRef = useRef<HTMLDivElement>(null);
   const pointerDownRef = useRef(false);
   const { ref: stageRef, box: coverBox } = useCoverFrame(aspect);
 
@@ -164,6 +170,7 @@ export function FaceMapSection({
     const next = ((i % n) + n) % n;
     if (next === activeIndex) return;
     setActiveIndex(next);
+    if (zoomMarks) return;
     setAspect(null);
     setPhotoReady(false);
   }
@@ -182,9 +189,18 @@ export function FaceMapSection({
     selectIndex(activeIndex + (dx < 0 ? 1 : -1));
   }
 
+  /** Staff-marked scans: go to the photo carrying the most marks for this concern. */
+  function showMarksFor(id: ConcernChipId): boolean {
+    if (!zoomMarks) return false;
+    const area = areaOfConcern(id);
+    if (area) selectIndex(bestPhotoFor(zoomMarks, area, photos.map((p, i) => poseForLabel(p.label, p.poseId, i))));
+    return true;
+  }
+
   function selectConcern(id: ConcernChipId) {
     onConcernChange?.(id);
     if (concernProp == null) setInternalConcern(id);
+    if (showMarksFor(id)) return;
     // Wrinkles are extracted on the front capture - jump there (or smiling on old scans).
     if (id === "wrinkles") {
       if (smilingIndex >= 0) selectIndex(smilingIndex);
@@ -232,10 +248,13 @@ export function FaceMapSection({
     ? `${activeIndex}:${photo.poseId ?? ""}:${photo.url}`
     : "empty";
 
-  const markCount =
-    acneForPose.length +
-    (showProxy ? proxyRegions.length : 0) +
-    (showWrinkles || showWrinkleMask ? 1 : 0);
+  const zoomArea = zoomMarks ? areaOfConcern(activeConcern) : null;
+  const zoomed = zoomArea != null;
+  const markCount = zoomMarks
+    ? marksOn(zoomMarks, pose, zoomArea).count
+    : acneForPose.length +
+      (showProxy ? proxyRegions.length : 0) +
+      (showWrinkles || showWrinkleMask ? 1 : 0);
   const liveCount = useCountUp(markCount, phase === "live");
 
   useEffect(() => {
@@ -262,14 +281,22 @@ export function FaceMapSection({
       const n = photos.length;
       if (n <= 1) return;
       setActiveIndex((activeIndex + 1) % n);
+      if (zoomMarks) return;
       setAspect(null);
       setPhotoReady(false);
     }, 5000);
     return () => window.clearInterval(id);
-  }, [multi, activeConcern, activeIndex, photos.length]);
+  }, [multi, activeConcern, activeIndex, photos.length, zoomMarks]);
 
   useEffect(() => {
     if (concernProp == null) return;
+    if (showMarksFor(concernProp)) {
+      // Tiles lower down the report: bring the photo back so the zoom can be seen.
+      if (concernProp !== "all" && (topRef.current?.getBoundingClientRect().top ?? 0) < 0) {
+        topRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+      return;
+    }
     if (concernProp === "wrinkles") {
       if (smilingIndex >= 0) selectIndex(smilingIndex);
       else if (centreIndex >= 0) selectIndex(centreIndex);
@@ -298,7 +325,7 @@ export function FaceMapSection({
       : { width: "100%", height: "100%" };
 
   return (
-    <div>
+    <div ref={topRef} className="scroll-mt-[3.6rem] sm:scroll-mt-[4.15rem] md:scroll-mt-[4.5rem]">
       <div
         className="sticky top-[3.6rem] z-0 h-[calc(100dvh-3.6rem-5.85rem)] w-full sm:top-[4.15rem] sm:h-[calc(100dvh-4.15rem-5.85rem)] md:top-[4.5rem] md:h-[calc(100dvh-4.5rem)]"
       >
@@ -312,6 +339,15 @@ export function FaceMapSection({
             pointerDownRef.current = false;
           }}
         >
+          {zoomMarks ? (
+            <ZoomStage
+              photos={photos.map((p, i) => ({ ...p, pose: poseForLabel(p.label, p.poseId, i) }))}
+              activeIndex={activeIndex}
+              area={zoomArea}
+              marks={zoomMarks}
+              onReady={() => setPhotoReady(true)}
+            />
+          ) : (
           <div
             className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2"
             style={coverStyle}
@@ -370,8 +406,9 @@ export function FaceMapSection({
               />
             ) : null}
           </div>
+          )}
 
-          {cover && sweepOn ? (
+          {cover && sweepOn && !zoomed ? (
             <div
               data-pdf-screen-only
               className="report-scan-sweep pointer-events-none absolute inset-x-0 z-[2] h-16"
@@ -388,7 +425,7 @@ export function FaceMapSection({
           {cover ? (
             <div className="pointer-events-none absolute inset-0 z-[2]">
               <div className="absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-black/50 to-transparent" />
-              <div className="absolute inset-x-0 bottom-0 h-[42%] bg-gradient-to-t from-black/75 via-black/30 to-transparent" />
+              <div className={`absolute inset-x-0 bottom-0 h-[42%] bg-gradient-to-t from-black/75 via-black/30 to-transparent transition-opacity duration-500 ${zoomed ? "opacity-0" : ""}`} />
               <div
                 className={`absolute inset-x-0 top-0 flex items-start justify-between px-3.5 ${
                   toolbar ? "pt-12" : "pt-3"
@@ -419,7 +456,7 @@ export function FaceMapSection({
                   {cover.meta.right}
                 </span>
               ) : null}
-              <div className="absolute inset-x-0 bottom-0 px-3.5 pb-8 pt-10">
+              <div className={`absolute inset-x-0 bottom-0 px-3.5 pb-8 pt-10 transition-opacity duration-500 ${zoomed ? "opacity-0" : ""}`}>
                 <div className="flex items-center gap-3">
                   <ReportGradeRing
                     grade={cover.grade}

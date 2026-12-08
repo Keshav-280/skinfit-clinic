@@ -15,6 +15,7 @@ import { ReportShell } from "./ReportShell";
 import { ReportAutoRefresh } from "./ReportAutoRefresh";
 import { ReportHero } from "./ReportHero";
 import { FaceMapSection } from "./FaceMapSection";
+import type { ZoomMarks } from "@/src/lib/report/markZoom";
 import { ParameterTiles } from "./ParameterTiles";
 import { TakeawayCard } from "./TakeawayCard";
 import { ReportSummaryCard } from "./ReportSummaryCard";
@@ -44,6 +45,7 @@ export type InitialKaiScanReportProps = {
   actions: ReportFocusAction[];
   parameters: KaiReportParamRow[];
   scanImages: Array<{ url: string; label: string; poseId?: string }>;
+  zoomMarks?: ZoomMarks | null;
   detectionRegions: DetectionRegion[];
   detectionRegionsByPose?: Record<string, DetectionRegion[]>;
   wrinkleLines: WrinkleLine[];
@@ -71,6 +73,7 @@ export function InitialKaiScanReport({
   actions,
   parameters,
   scanImages,
+  zoomMarks,
   detectionRegions,
   detectionRegionsByPose,
   wrinkleLines,
@@ -175,6 +178,7 @@ export function InitialKaiScanReport({
       <ReportAutoRefresh enabled={aiPending} floating />
       <FaceMapSection
         scanImages={scanImages}
+        zoomMarks={zoomMarks}
         detectionRegions={detectionRegions}
         detectionRegionsByPose={detectionRegionsByPose}
         wrinkleLines={wrinkleLines}

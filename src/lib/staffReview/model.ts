@@ -17,6 +17,16 @@ export const STAFF_AREAS = [
 ] as const;
 
 export type StaffAreaKey = (typeof STAFF_AREAS)[number]["key"];
+
+/** Same colours as the marking tool, so staff see what the patient will see. */
+export const AREA_COLOURS: Record<StaffAreaKey, string> = {
+  active_acne: "#ff5c61",
+  acne_scar: "#ffb02e",
+  pigmentation: "#b07cff",
+  under_eye: "#5b8cff",
+  wrinkles: "#25d0b4",
+  sagging_volume: "#4ad57f",
+};
 export type StaffScores = Record<StaffAreaKey, number>;
 
 export const VIEWS = ["front", "left", "right"] as const;
@@ -29,6 +39,9 @@ export type StaffShape = { view: PhotoView; area: StaffAreaKey } & (
   | { type: "line"; x1: number; y1: number; x2: number; y2: number }
   | { type: "curve"; points: Point[] }
 );
+
+/** One under-eye crescent drawn by the detector: its lines, as [x, y] fractions of the photo. */
+export type EyeMark = Array<Array<[number, number]>>;
 
 export type StaffReview = {
   version: 1;

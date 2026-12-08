@@ -626,11 +626,11 @@ def _draw_dashed_polyline(img, smooth_pts, color, thickness, dash_px, gap_px):
         cv2.polylines(img, [smooth_pts[seg_start:]], False, color, thickness, cv2.LINE_AA)
 
 
-def draw_dashed_crescent(img, upper_pts, color, thickness=3, dash_px=7, gap_px=5):
-    """Draw a dashed crescent shape: upper eyelid curve + a lower arc bulging down."""
+def crescent_lines(upper_pts):
+    """The two lines of the under-eye crescent: the lid curve and a lower arc bulging down."""
     upper = _smooth_curve(upper_pts, 200)
     if len(upper) < 2:
-        return
+        return None
 
     # Build lower arc: same start/end as upper curve but bowed downward
     start = upper[0].astype(np.float64)
@@ -648,7 +648,15 @@ def draw_dashed_crescent(img, upper_pts, color, thickness=3, dash_px=7, gap_px=5
         end,
     ])
     lower = _smooth_curve(lower_ctrl, 200)
+    return upper, lower
 
+
+def draw_dashed_crescent(img, upper_pts, color, thickness=3, dash_px=7, gap_px=5):
+    """Draw a dashed crescent shape."""
+    lines = crescent_lines(upper_pts)
+    if lines is None:
+        return
+    upper, lower = lines
     _draw_dashed_polyline(img, upper, color, thickness, dash_px, gap_px)
     _draw_dashed_polyline(img, lower, color, thickness, dash_px, gap_px)
 
@@ -889,7 +897,14 @@ def annotate_under_eye(bgr):
     dets = detect_dark_circles(bgr, get_landmarks(bgr))
     for d in dets:
         draw_dashed_crescent(out, d["contour"], (0, 0, 255), 3, 7, 5)
-    return out, len(dets)
+    h, w = bgr.shape[:2]
+
+    def fractions(line):
+        keep = list(line[::5]) + [line[-1]]
+        return [[float(x) / w, float(y) / h] for x, y in keep]
+
+    eyes = [[fractions(l) for l in crescent_lines(d["contour"]) or []] for d in dets]
+    return out, eyes
 
 
 def face_areas(bgr, points):

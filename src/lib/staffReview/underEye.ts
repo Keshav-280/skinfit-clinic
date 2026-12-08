@@ -5,13 +5,15 @@
  */
 import sharp from "sharp";
 import { getFaceAnalysisServiceSecret } from "@/src/lib/faceAnalysisEnv";
-import type { StaffShape } from "@/src/lib/staffReview/model";
+import type { EyeMark, StaffShape } from "@/src/lib/staffReview/model";
+
+export type UnderEyeMarks = { photo: Buffer; eyes: EyeMark[] };
 
 /** The front photo with the detector's crescents, or null when it should not or could not draw. */
 export async function modelUnderEyePhoto(
   staffShapes: StaffShape[],
   frontPhoto: () => Promise<Buffer | null>
-): Promise<Buffer | null> {
+): Promise<UnderEyeMarks | null> {
   if (staffShapes.some((s) => s.area === "under_eye")) return null;
   const baseUrl = process.env.SPOT_DETECTOR_SERVICE_URL?.trim();
   if (!baseUrl) return null;
@@ -34,9 +36,11 @@ export async function modelUnderEyePhoto(
       signal: AbortSignal.timeout(30_000),
     });
     if (!res.ok) throw new Error(`under-eye model responded ${res.status}`);
-    const body = (await res.json()) as { eyes?: number; annotated_b64?: string | null };
+    const body = (await res.json()) as { eyes?: number; annotated_b64?: string | null; marks?: EyeMark[] };
     console.info("under-eye model marks", { eyes: body.eyes ?? 0 });
-    return body.annotated_b64 ? Buffer.from(body.annotated_b64, "base64") : null;
+    return body.annotated_b64
+      ? { photo: Buffer.from(body.annotated_b64, "base64"), eyes: body.marks ?? [] }
+      : null;
   } catch (e) {
     console.warn("under-eye model skipped", e instanceof Error ? e.message : e);
     return null;

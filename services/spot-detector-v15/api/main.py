@@ -85,11 +85,11 @@ async def under_eye_endpoint(
     bgr = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR)
     if bgr is None:
         raise HTTPException(status_code=400, detail="Could not decode image")
-    out, eyes = annotate_under_eye(bgr)
-    if not eyes:
-        return {"eyes": 0, "annotated_b64": None}
+    out, marks = annotate_under_eye(bgr)
+    if not marks:
+        return {"eyes": 0, "annotated_b64": None, "marks": []}
     _, jpeg = cv2.imencode(".jpg", out, [cv2.IMWRITE_JPEG_QUALITY, 92])
-    return {"eyes": eyes, "annotated_b64": base64.b64encode(jpeg.tobytes()).decode()}
+    return {"eyes": len(marks), "marks": marks, "annotated_b64": base64.b64encode(jpeg.tobytes()).decode()}
 
 
 @app.post("/face-areas")

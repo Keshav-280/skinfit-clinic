@@ -49,6 +49,7 @@ import {
 } from "../../../../../src/lib/report/generateReportContent";
 import { scheduleReportGeneration } from "../../../../../src/lib/report/reportGenerationQueue";
 import { buildGlance } from "../../../../../src/lib/report/reportGlance";
+import { readZoomMarks } from "../../../../../src/lib/report/markZoom";
 import { readKaiReportSnapshot } from "../../../../../src/lib/report/kaiReportSnapshot";
 import {
   buildAttributionCards,
@@ -153,6 +154,7 @@ function galleryImages(
       url:
         (g.poseId && annotatedByPose?.[g.poseId]) ||
         g.imageUrl,
+      rawUrl: g.imageUrl,
       label: g.label,
       poseId: g.poseId,
     }));
@@ -161,6 +163,7 @@ function galleryImages(
   return [
     {
       url: centreAnnotated || patientScanImagePath(scanId),
+      rawUrl: patientScanImagePath(scanId),
       label: "Front profile",
       poseId: "centre",
     },
@@ -355,6 +358,7 @@ export default async function KaiScanReportPage({
         actions={actions}
         parameters={parameters}
         scanImages={scanImages}
+        zoomMarks={readZoomMarks(row.scores)}
         detectionRegions={parseScanDetectionRegions(row.scores)}
         detectionRegionsByPose={parseScanDetectionRegionsByPose(row.scores)}
         wrinkleLines={parseScanWrinkleLines(row.scores)}
@@ -555,6 +559,7 @@ export default async function KaiScanReportPage({
           : {}),
       }}
       scanImages={currentImages}
+      zoomMarks={readZoomMarks(row.scores)}
       detectionRegions={parseScanDetectionRegions(row.scores)}
       detectionRegionsByPose={parseScanDetectionRegionsByPose(row.scores)}
       wrinkleLines={parseScanWrinkleLines(row.scores)}

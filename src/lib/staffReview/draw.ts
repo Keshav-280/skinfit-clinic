@@ -1,15 +1,7 @@
 import sharp from "sharp";
-import type { StaffAreaKey, StaffShape } from "@/src/lib/staffReview/model";
+import { AREA_COLOURS, type StaffShape } from "@/src/lib/staffReview/model";
 
-/** Same colours as the marking tool, so staff see what the patient will see. */
-export const AREA_COLOURS: Record<StaffAreaKey, string> = {
-  active_acne: "#ff5c61",
-  acne_scar: "#ffb02e",
-  pigmentation: "#b07cff",
-  under_eye: "#5b8cff",
-  wrinkles: "#25d0b4",
-  sagging_volume: "#4ad57f",
-};
+export { AREA_COLOURS };
 
 const MAX_SIDE = 1400;
 

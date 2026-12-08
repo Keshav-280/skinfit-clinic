@@ -1371,6 +1371,16 @@
       ]
     },
     {
+      "id": "REPORT-ZOOM",
+      "title": "Choosing a concern zooms to only its marks, dims the rest, keeps about 15% room around them, and changes smoothly; new reviews send the clean photo and mark positions separately",
+      "source": "8 Dec 2026: 'zoom to the concerned area... other part of the skin should become a bit dull... transition should be smooth'",
+      "checks": [
+        { "type": "present", "file": "components/report/FaceMapSection.tsx", "pattern": "ZoomStage" },
+        { "type": "present", "file": "src/lib/report/markZoom.ts", "pattern": "MARGIN = 0\\.15" },
+        { "type": "manual", "how": "On a phone, open a staff-reviewed report and tap each of the six buttons, then All: only that concern shows, nothing touches the edge, no jump between states." }
+      ]
+    },
+    {
       "id": "REMINDER-OPT-IN",
       "title": "Weekly reminders go only to patients who said yes in the popup or profile; Sunday 10 am IST; only pending items; says how to stop",
       "source": "25 Nov: 'keep Sunday 10 a.m.', 'don't send the mails to every user... a pop-up... only those users will get the reminders and emails'",

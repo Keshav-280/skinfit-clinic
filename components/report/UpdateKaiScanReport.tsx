@@ -19,6 +19,7 @@ import { ReportHero } from "./ReportHero";
 import { ThenNowCompare } from "./ThenNowCompare";
 import { ReportAutoRefresh } from "./ReportAutoRefresh";
 import { FaceMapSection } from "./FaceMapSection";
+import type { ZoomMarks } from "@/src/lib/report/markZoom";
 import { MovementSection } from "./MovementSection";
 import { AttributionSection } from "./AttributionSection";
 import { WeekRecap } from "./WeekRecap";
@@ -54,6 +55,7 @@ export type UpdateKaiScanReportProps = {
     caption?: string;
   };
   scanImages: Array<{ url: string; label: string; poseId?: string }>;
+  zoomMarks?: ZoomMarks | null;
   detectionRegions: DetectionRegion[];
   detectionRegionsByPose?: Record<string, DetectionRegion[]>;
   wrinkleLines: WrinkleLine[];
@@ -86,6 +88,7 @@ export function UpdateKaiScanReport({
   position,
   thenNow,
   scanImages,
+  zoomMarks,
   detectionRegions,
   detectionRegionsByPose,
   wrinkleLines,
@@ -168,6 +171,7 @@ export function UpdateKaiScanReport({
     <ReportShell reportRef={reportRef}>
       <FaceMapSection
         scanImages={scanImages}
+        zoomMarks={zoomMarks}
         detectionRegions={detectionRegions}
         detectionRegionsByPose={detectionRegionsByPose}
         wrinkleLines={wrinkleLines}
