@@ -86,7 +86,14 @@ async function chatJson(
   }
 }
 
+export type GeneratedGlance = {
+  doing_well?: string;
+  needs_attention?: string;
+  avoid?: string;
+};
+
 export type GeneratedUpdateReport = {
+  glance?: GeneratedGlance;
   headline?: string;
   summary?: string;
   overall?: {
@@ -123,6 +130,7 @@ export type GeneratedUpdateReport = {
 };
 
 export type GeneratedInitialReport = {
+  glance?: GeneratedGlance;
   headline?: string;
   summary?: string;
   overall?: { letter?: string; position?: number; headline?: string };

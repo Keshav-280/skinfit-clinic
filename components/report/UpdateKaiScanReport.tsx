@@ -7,6 +7,8 @@ import type { ConcernChipId } from "@/components/dashboard/ConcernChips";
 import { dismissUnreadReadyScan } from "@/src/lib/scanJobNotifications";
 import type { MovementGroups } from "@/src/lib/report/buildMovementGroups";
 import type { KaiReportParamRow } from "@/src/lib/kaiReportMapping";
+import { ReportSummaryCard } from "./ReportSummaryCard";
+import type { ReportGlance } from "@/src/lib/report/reportGlance";
 import type {
   DetectionRegion,
   ProxyRegion,
@@ -62,6 +64,7 @@ export type UpdateKaiScanReportProps = {
   proxyRegions: ProxyRegion[];
   parameters: KaiReportParamRow[];
   movementGroups: MovementGroups;
+  glance?: ReportGlance | null;
   attributionCards: Array<{ label: string; text: string }>;
   weekRecap: Array<{ label: string; value: string }>;
   weekHighlight?: string | null;
@@ -93,6 +96,7 @@ export function UpdateKaiScanReport({
   proxyRegions,
   parameters,
   movementGroups,
+  glance,
   attributionCards,
   weekRecap,
   weekHighlight,
@@ -211,6 +215,12 @@ export function UpdateKaiScanReport({
             onWatchChip={selectConcern}
           />
         </div>
+
+        {glance ? (
+          <div className="report-enter report-enter-d2">
+            <ReportSummaryCard glance={glance} />
+          </div>
+        ) : null}
 
         <div className="report-enter report-enter-d2">
           <ThenNowCompare

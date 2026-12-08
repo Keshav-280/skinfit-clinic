@@ -48,6 +48,7 @@ import {
   type GeneratedUpdateReport,
 } from "../../../../../src/lib/report/generateReportContent";
 import { scheduleReportGeneration } from "../../../../../src/lib/report/reportGenerationQueue";
+import { buildGlance } from "../../../../../src/lib/report/reportGlance";
 import { readKaiReportSnapshot } from "../../../../../src/lib/report/kaiReportSnapshot";
 import {
   buildAttributionCards,
@@ -349,6 +350,7 @@ export default async function KaiScanReportPage({
         position={position}
         subtitle={`${markerCount} marker${markerCount === 1 ? "" : "s"} mapped`}
         synthesis={synthesis}
+        glance={buildGlance({ llm, scores: row.scores })}
         baselineBody={`${markerCount} marker${markerCount === 1 ? "" : "s"} ${markerCount === 1 ? "is" : "are"} now fixed against this capture. Next week’s scan measures the same points. Stability in week one is a good result - it means your starting point held.`}
         actions={actions}
         parameters={parameters}
@@ -565,6 +567,7 @@ export default async function KaiScanReportPage({
         texture: metrics.texture,
       })}
       parameters={paramRows.map((r) => ({ ...r, finding: aiFindings.get(r.key) ?? "" }))}
+      glance={buildGlance({ llm, scores: row.scores })}
       movementGroups={movementGroups}
       attributionCards={attributionCards}
       weekRecap={weekRecap}

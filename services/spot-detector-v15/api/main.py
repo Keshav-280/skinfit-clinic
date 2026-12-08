@@ -3,14 +3,15 @@
 from __future__ import annotations
 
 import base64
+import json
 import os
 
 import cv2
 import numpy as np
-from fastapi import FastAPI, File, Header, HTTPException, UploadFile
+from fastapi import FastAPI, File, Form, Header, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 
-from api.detector import analyze, annotate_under_eye
+from api.detector import analyze, annotate_under_eye, face_areas
 
 API_KEY = os.getenv("API_KEY", "")
 
@@ -89,3 +90,25 @@ async def under_eye_endpoint(
         return {"eyes": 0, "annotated_b64": None}
     _, jpeg = cv2.imencode(".jpg", out, [cv2.IMWRITE_JPEG_QUALITY, 92])
     return {"eyes": eyes, "annotated_b64": base64.b64encode(jpeg.tobytes()).decode()}
+
+
+@app.post("/face-areas")
+async def face_areas_endpoint(
+    file: UploadFile = File(...),
+    points: str = Form(...),
+    x_api_key: str | None = Header(default=None),
+):
+    """Which part of the face each staff mark sits on."""
+    if API_KEY and x_api_key != API_KEY:
+        raise HTTPException(status_code=401, detail="Invalid or missing X-API-Key")
+    data = await file.read()
+    if len(data) > 20 * 1024 * 1024:
+        raise HTTPException(status_code=400, detail="Image too large (max 20MB)")
+    bgr = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR)
+    if bgr is None:
+        raise HTTPException(status_code=400, detail="Could not decode image")
+    try:
+        wanted = [(float(x), float(y)) for x, y in json.loads(points)[:600]]
+    except (ValueError, TypeError):
+        raise HTTPException(status_code=400, detail="points must be a list of [x, y]")
+    return {"areas": face_areas(bgr, wanted)}

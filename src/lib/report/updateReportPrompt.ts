@@ -171,6 +171,11 @@ This example shows a hard case: a dip in the client's main concern, with no chec
     "headline": "Breakouts need attention, and the rest is steady"
   },
   "summary": "Hi Drish. Your breakouts dipped this week, from 80 to 72, so a few more pimples are showing. You told us your skin is combination and acne-prone, so a gentle, steady routine tends to work better than adding many products. One week is a small window, and your other skin areas held steady or edged up. Keep the steps below for a week and we will compare on your next scan.",
+  "glance": {
+    "doing_well": "Your dark circles are your strongest area in this scan.",
+    "needs_attention": "Breakouts have the most room to improve right now.",
+    "avoid": "Try not to pick or squeeze spots this week."
+  },
   "parameters": [
     {
       "key": "active_acne",

@@ -892,6 +892,40 @@ def annotate_under_eye(bgr):
     return out, len(dets)
 
 
+def face_areas(bgr, points):
+    """Names the part of the face under each (x, y) fraction, or None when it is off the face."""
+    pts = get_landmarks(bgr)
+    if pts is None:
+        return [None for _ in points]
+    h, w = bgr.shape[:2]
+    P = np.array(pts, dtype=np.int32)
+    # The same brow and lip lines build_zone_masks() splits the face with.
+    brow_top = min(P[i][1] for i in [70, 63, 105, 66, 107, 336, 296, 334, 293, 300])
+    lip_bottom = max(P[i][1] for i in [17, 84, 181, 91, 314, 405, 321])
+    left, right = P[:, 0].min(), P[:, 0].max()
+    top, bottom = P[:, 1].min(), P[:, 1].max()
+    pad = (bottom - top) * 0.08
+    nose_l, nose_r = sorted((P[98][0], P[327][0]))
+    mouth_l, mouth_r = sorted((P[61][0], P[291][0]))
+    nose_base = P[2][1]
+
+    def name(fx, fy):
+        x, y = fx * w, fy * h
+        if not (left - pad <= x <= right + pad and top - pad <= y <= bottom + pad):
+            return None
+        if y < brow_top:
+            return "forehead"
+        if y >= lip_bottom:
+            return "chin and jaw"
+        if y >= nose_base and mouth_l <= x <= mouth_r:
+            return "around the mouth"
+        if y < nose_base and nose_l <= x <= nose_r:
+            return "nose"
+        return "cheeks"
+
+    return [name(fx, fy) for fx, fy in points]
+
+
 def detect_ml(bgr, skin_mask=None, max_radius_px=65, pts=None):
     yolo_dets = detect_with_yolo(bgr)
     roboflow_dets = detect_with_roboflow(bgr)

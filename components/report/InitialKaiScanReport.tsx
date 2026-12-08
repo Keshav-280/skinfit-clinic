@@ -17,6 +17,8 @@ import { ReportHero } from "./ReportHero";
 import { FaceMapSection } from "./FaceMapSection";
 import { ParameterTiles } from "./ParameterTiles";
 import { TakeawayCard } from "./TakeawayCard";
+import { ReportSummaryCard } from "./ReportSummaryCard";
+import type { ReportGlance } from "@/src/lib/report/reportGlance";
 import { ActionItem } from "./ActionItem";
 import { NextStepCTA } from "./NextStepCTA";
 import { ReportShareFooter } from "./ReportShareFooter";
@@ -37,6 +39,7 @@ export type InitialKaiScanReportProps = {
   position: number;
   subtitle: string;
   synthesis: string;
+  glance?: ReportGlance | null;
   baselineBody: string;
   actions: ReportFocusAction[];
   parameters: KaiReportParamRow[];
@@ -63,6 +66,7 @@ export function InitialKaiScanReport({
   position,
   subtitle,
   synthesis,
+  glance,
   baselineBody,
   actions,
   parameters,
@@ -222,7 +226,7 @@ export function InitialKaiScanReport({
         </div>
 
         <div className="report-enter report-enter-d3">
-          <TakeawayCard text={synthesis || baselineBody} />
+          {glance ? <ReportSummaryCard glance={glance} /> : <TakeawayCard text={synthesis || baselineBody} />}
         </div>
 
         <section className={`report-enter report-enter-d4 ${REPORT_CARD} px-3.5 py-3`}>

@@ -1359,6 +1359,18 @@
       ]
     },
     {
+      "id": "REPORT-AT-A-GLANCE",
+      "title": "Both reports open with labelled lines (doing well, needs attention, where, this week, avoid); they speak only of what was measured; sentences are AI-written and checked; 'Where' comes from staff marks",
+      "source": "8 Dec 2026: 'add 1, 2 and 3 as well if 3 is possible'; 'comments on the things we are actually measure and are confident about'",
+      "checks": [
+        { "type": "present", "file": "app/dashboard/scans/[scanId]/report/page.tsx", "pattern": "buildGlance" },
+        { "type": "present", "file": "src/lib/report/houseRules.ts", "pattern": "THE AT-A-GLANCE LINES" },
+        { "type": "present", "file": "src/lib/scanReview/review.ts", "pattern": "faceAreasOfMarks" },
+        { "type": "present", "file": "services/spot-detector-v15/api/main.py", "pattern": "/face-areas" },
+        { "type": "manual", "how": "After deploy (web, ml-worker, spot-detector), submit a marked test scan and read the report: every line present, Where matches the marks, no rejected drafts in the log." }
+      ]
+    },
+    {
       "id": "REMINDER-OPT-IN",
       "title": "Weekly reminders go only to patients who said yes in the popup or profile; Sunday 10 am IST; only pending items; says how to stop",
       "source": "25 Nov: 'keep Sunday 10 a.m.', 'don't send the mails to every user... a pop-up... only those users will get the reminders and emails'",

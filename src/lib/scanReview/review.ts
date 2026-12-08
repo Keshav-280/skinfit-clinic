@@ -20,6 +20,7 @@ import { ensureScanReviewSchema } from "@/src/lib/scanReview/hold";
 import { publishScan, type PendingScan } from "@/src/lib/scanReview/publish";
 import { POSE_OF_VIEW, staffScanFromPending } from "@/src/lib/staffReview/build";
 import { drawShapesOnPhoto } from "@/src/lib/staffReview/draw";
+import { faceAreasOfMarks, type MarkedAreas } from "@/src/lib/staffReview/faceAreas";
 import { modelUnderEyePhoto } from "@/src/lib/staffReview/underEye";
 import {
   MAX_NOTE,
@@ -328,7 +329,8 @@ export async function submitStaffReview(opts: {
   }
 
   const userId = String(claimed.user_id);
-  const submitted = { scores: six.scores, note, shapes, reviewer, reviewedAt: new Date().toISOString() };
+  const submitted: { scores: typeof six.scores; note: string; shapes: typeof shapes; reviewer: string; reviewedAt: string; where?: MarkedAreas } =
+    { scores: six.scores, note, shapes, reviewer, reviewedAt: new Date().toISOString() };
   let scanId: number;
   try {
     const pending = claimed.package as PendingScan | null;
@@ -340,6 +342,9 @@ export async function submitStaffReview(opts: {
     };
     // Staff left the under-eyes unmarked: the detector draws its crescents on the front photo.
     const underEye = await modelUnderEyePhoto(shapes, () => readPhoto("front"));
+
+    // Which parts of the face the staff marks sit on, for the report's "Where" line.
+    submitted.where = await faceAreasOfMarks(shapes, readPhoto);
 
     const marked: Record<string, string> = {};
     for (const view of VIEWS) {

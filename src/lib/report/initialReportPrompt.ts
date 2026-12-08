@@ -67,6 +67,11 @@ Return valid JSON only. No markdown fences. The example shows the shape and the 
   "status": "published",
   "overall": { "score_100": 71, "position": 71, "headline": "Your dark spots are the place to start" },
   "summary": "Hi Priya. You came to us for dark spots, so we looked there first. Your skin starts at 71 out of 100, with firmness and fine lines in good shape and dark spots with the most room to fade. Since you told us your skin is combination, keep your routine light. This is your starting point, and skin changes slowly, so next week's scan shows how it moves. A weekly check-in is optional but helps us personalise your plan.",
+  "glance": {
+    "doing_well": "Fine lines are your strongest area in this scan.",
+    "needs_attention": "Dark spots have the most room to improve right now.",
+    "avoid": "Try not to scrub or pick at marks this week."
+  },
   "parameters": [
     {
       "key": "pigmentation",

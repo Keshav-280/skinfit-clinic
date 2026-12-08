@@ -90,7 +90,10 @@ const NON_PROSE_KEYS = new Set([
   "sleep", "stress", "water", "routine_adherence",
 ]);
 /** Keys that must read as finished sentences. */
-const SENTENCE_KEYS = new Set(["summary", "finding", "detail", "text", "reason", "highlight"]);
+const GLANCE_KEYS = new Set(["doing_well", "needs_attention", "avoid"]);
+// The first two lines state what this scan measured, so no forecast, depth or cause belongs there.
+const UNMEASURED = /\b(?:weeks?|months?|days?|deep|depth|pores?|oily|oiliness|dryness|hormon\w*|photo)\b/i;
+const SENTENCE_KEYS = new Set(["summary", "finding", "detail", "text", "reason", "highlight", ...GLANCE_KEYS]);
 
 /** Words that are internal to the product or the model and must never reach a patient. */
 const INTERNAL_TERMS =
@@ -186,6 +189,9 @@ export function validateGeneratedReport(report: unknown, payload: unknown): stri
     const filler = t.match(FILLER_WORDS);
     if (filler) issues.push(`the filler word "${filler[0]}" in ${key} (remove it; be specific instead)`);
     if (key === "headline" && wordCount(t) > 12) issues.push("headline is longer than 12 words");
+    if (GLANCE_KEYS.has(key) && wordCount(t) > 22) issues.push(`glance ${key} is too long (18 words or fewer)`);
+    if ((key === "doing_well" || key === "needs_attention") && UNMEASURED.test(t))
+      issues.push(`glance ${key} mentions something we did not measure; state only what the scores show`);
     if (key === "summary") {
       const w = wordCount(t);
       if (w < 45 || w > 95) issues.push(`summary is ${w} words (aim for 60 to 80)`);
