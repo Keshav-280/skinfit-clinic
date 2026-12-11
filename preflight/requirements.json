@@ -1410,6 +1410,24 @@
       ]
     },
     {
+      "id": "WEEKLY-USAGE-EMAIL",
+      "title": "The usage report is emailed to the founder every Monday from 9 am, once per week",
+      "source": "Founder request 11 Dec 2026",
+      "checks": [
+        { "type": "present", "file": "app/api/cron/appointment-reminders/route.ts", "pattern": "runWeeklyUsageEmail" },
+        { "type": "present", "file": "src/lib/runWeeklyUsageEmail.ts", "pattern": "ON CONFLICT DO NOTHING" },
+        { "type": "manual", "how": "On the first Monday after deploy, one email arrives with the usage table; no second one that day." }
+      ]
+    },
+    {
+      "id": "PRIVACY-PHOTO-TRAINING",
+      "title": "The privacy page says scan photos are kept to train the model and are removed on request",
+      "source": "Founder decision 11 Dec 2026",
+      "checks": [
+        { "type": "present", "file": "app/privacy/page.tsx", "pattern": "Train and improve SkinFit" }
+      ]
+    },
+    {
       "id": "REMINDER-OPT-IN",
       "title": "Weekly reminders go only to patients who said yes in the popup or profile; Sunday 10 am IST; only pending items; says how to stop",
       "source": "25 Nov: 'keep Sunday 10 a.m.', 'don't send the mails to every user... a pop-up... only those users will get the reminders and emails'",

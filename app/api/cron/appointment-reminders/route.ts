@@ -3,6 +3,7 @@ import { markPastAppointmentsCompleted } from "@/src/lib/markPastAppointmentsCom
 import { runAppointmentReminders } from "@/src/lib/runAppointmentReminders";
 import { runRoutineReminders } from "@/src/lib/runRoutineReminders";
 import { runCareReminders } from "@/src/lib/runCareReminders";
+import { runWeeklyUsageEmail } from "@/src/lib/runWeeklyUsageEmail";
 export const dynamic = "force-dynamic";
 
 function authorizeCron(req: Request): boolean {
@@ -37,6 +38,8 @@ export async function GET(req: Request) {
       console.error("care reminders", e);
       return { sent: 0, errors: 1 };
     });
+    // The Monday usage email. Same rule: it must never stop the reminders.
+    await runWeeklyUsageEmail().catch((e) => console.error("weekly usage email", e));
     return NextResponse.json({
       ok: true,
       routinePlanSync: { updated: 0 },

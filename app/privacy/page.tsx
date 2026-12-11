@@ -68,6 +68,7 @@ export default function PrivacyPage() {
         <LegalBulletList
           items={[
             "Run skin analysis and show your results to you and your care team.",
+            "Train and improve SkinFit's skin-analysis model using your scan photos and the marks and scores our team adds to them. We keep these photos for this purpose. If you do not want your photos used or kept, tell us in person at the clinic or write to us, and we will remove them.",
             "Coordinate appointments, routines, and clinic communications.",
             "Send optional push notifications you can turn off in device settings.",
             "Maintain security, prevent abuse, and comply with applicable law.",
@@ -92,7 +93,7 @@ export default function PrivacyPage() {
         <LegalBulletList
           items={[
             "Data is retained while your account is active and as needed for care continuity, security, and legal obligations.",
-            "You can delete your account yourself at any time from your profile, or at my.skinfitwellness.in/delete-account. Deletion removes your profile, scans, photos, reports, check-ins, rewards and chat from our systems. Records a clinic must keep by law, such as billing records for visits you attended, may be retained by the clinic.",
+            "You can delete your account yourself at any time from your profile, or at my.skinfitwellness.in/delete-account. Deletion removes your profile, scans, reports, check-ins, rewards and chat from our systems. Scan photos kept for improving our skin-analysis model are removed whenever you ask us to, as described in section 3. Records a clinic must keep by law, such as billing records for visits you attended, may be retained by the clinic.",
             "HTTPS/TLS in transit, hashed passwords, secure device storage for tokens, and role-based access for clinic staff.",
           ]}
         />

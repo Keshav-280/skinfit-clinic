@@ -2,10 +2,13 @@ import { sendEmailNotification } from "@/src/lib/emailNotification";
 
 /**
  * Short alert emails to the SkinFit team when something happens in the app.
- * Recipients come from the server setting ADMIN_ALERT_EMAILS (comma separated); nothing is sent
- * if it is not set. Alerts never carry health answers, scores or photos, only who and when.
+ * Recipients come from the server setting ADMIN_ALERT_EMAILS (comma separated), or the founder if
+ * it is not set. Alerts never carry health answers, scores or photos, only who and when.
  * Best effort: a failure here must never affect the patient.
  */
+
+/** Used when the server has no ADMIN_ALERT_EMAILS setting. */
+export const DEFAULT_ALERT_EMAIL = "keshavfreeid1@gmail.com";
 
 export type AdminAlertKind = "signup" | "login" | "intake";
 
@@ -17,6 +20,12 @@ export function adminAlertRecipients(raw = process.env.ADMIN_ALERT_EMAILS): stri
     .split(/[,;\s]+/)
     .map((e) => e.trim())
     .filter((e) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e));
+}
+
+/** Who gets team emails: the server setting, or the founder's address if it is not set. */
+export function alertRecipients(): string[] {
+  const fromEnv = adminAlertRecipients();
+  return fromEnv.length > 0 ? fromEnv : [DEFAULT_ALERT_EMAIL];
 }
 
 const esc = (s: string) =>
@@ -37,8 +46,7 @@ export async function sendAdminAlert(input: {
   method?: string;
 }): Promise<void> {
   try {
-    const to = adminAlertRecipients();
-    if (to.length === 0) return;
+    const to = alertRecipients();
     const who = input.name?.trim() || "A patient";
     const title =
       input.kind === "signup"
