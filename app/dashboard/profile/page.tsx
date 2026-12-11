@@ -3,6 +3,7 @@ import { FamilyWalletCard } from "@/components/dashboard/FamilyWalletCard";
 import { ProfileForm } from "@/components/dashboard/ProfileForm";
 import { EmailReminderToggle } from "@/components/dashboard/EmailReminderToggle";
 import { DeleteAccountSection } from "@/components/dashboard/DeleteAccountSection";
+import { PrivacyDocumentCard } from "@/components/dashboard/PrivacyDocumentCard";
 import { KaiAboutCard } from "@/components/dashboard/KaiAboutCard";
 import { RewardsCard } from "@/components/dashboard/RewardsCard";
 import { LogoutButton } from "@/app/dashboard/logout-button";
@@ -107,6 +108,7 @@ export default async function ProfilePage() {
         privacySlot={
           <>
             <KaiAboutCard />
+            <PrivacyDocumentCard />
             <DeleteAccountSection />
           </>
         }

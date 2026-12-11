@@ -1428,6 +1428,16 @@
       ]
     },
     {
+      "id": "PRIVACY-DOC-DOWNLOAD",
+      "title": "Profile page has a short card that downloads a PDF of what we collect, who sees it, and photo removal on request",
+      "source": "Founder decision 11 Dec 2026",
+      "checks": [
+        { "type": "present", "file": "app/dashboard/profile/page.tsx", "pattern": "PrivacyDocumentCard" },
+        { "type": "present", "file": "src/lib/privacyDocument.ts", "pattern": "train and improve" },
+        { "type": "manual", "how": "On the profile page tap Download as PDF; a 1 to 2 page PDF saves and reads correctly." }
+      ]
+    },
+    {
       "id": "REMINDER-OPT-IN",
       "title": "Weekly reminders go only to patients who said yes in the popup or profile; Sunday 10 am IST; only pending items; says how to stop",
       "source": "25 Nov: 'keep Sunday 10 a.m.', 'don't send the mails to every user... a pop-up... only those users will get the reminders and emails'",
