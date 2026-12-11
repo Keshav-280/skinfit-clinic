@@ -838,7 +838,7 @@ export function SkinDNACard({
   if (toneVal) identityFacts.push({ label: "Tone", value: toTitleCase(toneVal) });
   const concernVal = primaryConcern?.trim();
   if (concernVal)
-    identityFacts.push({ label: "Focus", value: toTitleCase(concernVal) });
+    identityFacts.push({ label: "Your concern", value: toTitleCase(concernVal) });
   identityFacts.push({
     label: "Last scan",
     value: hasScan ? relativeScanLabel(lastScanAt) : "No scan yet",

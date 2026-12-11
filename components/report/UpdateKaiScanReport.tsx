@@ -150,6 +150,7 @@ export function UpdateKaiScanReport({
     subtitle,
     position,
     scanImages: scanImages.map((s) => ({ url: s.url, label: s.label })),
+    glance,
     parameters: pdfParamsFromRows(parameters),
     actions,
     actionsHeading: "Focus next week",

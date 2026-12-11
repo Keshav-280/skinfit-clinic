@@ -163,6 +163,7 @@ export function InitialKaiScanReport({
     subtitle,
     position: { current: position },
     scanImages: scanImages.map((s) => ({ url: s.url, label: s.label })),
+    glance,
     parameters: pdfParamsFromRows(parameters),
     actions,
     actionsHeading: "Start with these",

@@ -31,6 +31,8 @@ export type KaiReportPdfData = {
   nextStep: { heading: string; body: string };
   primary: { label: string; href: string };
   secondary: { label: string; href: string };
+  /** The labelled summary shown at the top of the web report. */
+  glance?: { intro: string; lines: Array<{ label: string; text: string }> } | null;
   // initial
   takeaway?: string;
   // update
@@ -581,6 +583,49 @@ function drawCard(d: Doc, text: string, size: number, color: RGB = C.ink, label?
   d.y += h + 4;
 }
 
+/** One card: the opening sentence, then each labelled line. */
+function drawGlance(d: Doc, glance: NonNullable<KaiReportPdfData["glance"]>) {
+  const size = 9.5;
+  const lh = lineMm(size, 1.4);
+  const inner = CW - 10;
+  const intro = glance.intro ? d.wrap(glance.intro, inner, 10.5, "bold") : [];
+  const rows = glance.lines.map((l) => ({ label: l.label, lines: d.wrap(l.text, inner, size) }));
+  const h =
+    10 +
+    intro.length * lineMm(10.5, 1.4) +
+    (intro.length ? 2 : 0) +
+    rows.reduce((sum, r) => sum + 4.5 + r.lines.length * lh + 2, 0);
+  d.ensure(Math.min(h, 90));
+  d.fill(C.cream);
+  d.stroke(C.border);
+  d.pdf.setLineWidth(0.25);
+  rr(d.pdf, M, d.y, CW, h, 3, 3, "FD");
+  let yy = d.y + 7;
+  if (intro.length) {
+    d.font("bold", 10.5);
+    d.color(C.ink);
+    for (const line of intro) {
+      d.pdf.text(line, M + 5, yy);
+      yy += lineMm(10.5, 1.4);
+    }
+    yy += 2;
+  }
+  for (const row of rows) {
+    d.font("bold", 7);
+    d.color(C.muted);
+    d.pdf.text(safe(row.label).toUpperCase(), M + 5, yy);
+    yy += 4.5;
+    d.font("normal", size);
+    d.color(C.ink);
+    for (const line of row.lines) {
+      d.pdf.text(line, M + 5, yy);
+      yy += lh;
+    }
+    yy += 2;
+  }
+  d.y += h + 4;
+}
+
 function drawActions(d: Doc, actions: Array<{ title: string; detail: string }>) {
   actions.forEach((a, i) => {
     const detailLines = a.detail ? d.wrap(a.detail, CW - 12, 9) : [];
@@ -716,6 +761,11 @@ export async function buildKaiReportPdf(
   drawPositionBar(d, data);
   drawWatchChips(d, data.parameters);
 
+  if (data.glance && (data.glance.intro || data.glance.lines.length)) {
+    d.section("At a glance", 40);
+    drawGlance(d, data.glance);
+  }
+
   if (data.thenNow && thenNowImgs.length === 2) {
     d.section("Then and now", 122);
     drawImageRow(
@@ -748,7 +798,7 @@ export async function buildKaiReportPdf(
   d.section(data.kind === "initial" ? "Your baseline scores" : "Your scores today");
   drawScores(d, data.parameters, data.kind === "initial");
 
-  if (data.takeaway) {
+  if (data.takeaway && !data.glance) {
     d.section("Our read");
     drawCard(d, data.takeaway, 10);
   }
