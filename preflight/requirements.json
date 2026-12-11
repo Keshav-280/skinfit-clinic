@@ -1400,6 +1400,16 @@
       ]
     },
     {
+      "id": "ADMIN-ALERTS",
+      "title": "The team gets an email when a patient signs up, logs in (once an hour) or fills the intake form; no health answers in it",
+      "source": "Founder request 11 Dec 2026",
+      "checks": [
+        { "type": "present", "file": "src/lib/auth/recordPatientLogin.ts", "pattern": "sendAdminAlert" },
+        { "type": "present", "file": "app/api/intake/route.ts", "pattern": "sendAdminAlert" },
+        { "type": "manual", "how": "With ADMIN_ALERT_EMAILS and SMTP set on the server, sign up a test patient: one email arrives with name and time only." }
+      ]
+    },
+    {
       "id": "REMINDER-OPT-IN",
       "title": "Weekly reminders go only to patients who said yes in the popup or profile; Sunday 10 am IST; only pending items; says how to stop",
       "source": "25 Nov: 'keep Sunday 10 a.m.', 'don't send the mails to every user... a pop-up... only those users will get the reminders and emails'",

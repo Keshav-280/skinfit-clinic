@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import { db } from "@/src/db";
 import { loginEvents, users } from "@/src/db/schema";
+import { loginAlertDue, sendAdminAlert } from "@/src/lib/adminAlerts";
 
 export type PatientLoginMethod =
   | "password"
@@ -38,6 +39,25 @@ export async function recordPatientLogin(input: {
       method: input.method,
       userAgent: input.userAgent?.slice(0, 500) || null,
     });
+    // Tell the team. Quiet refreshes of an existing session are skipped.
+    if (input.method !== "session") {
+      const isSignup = input.method === "register";
+      if (isSignup || loginAlertDue(input.userId)) {
+        const [u] = await db
+          .select({ name: users.name, email: users.email, phone: users.phone, role: users.role })
+          .from(users)
+          .where(eq(users.id, input.userId))
+          .limit(1);
+        if (u && u.role === "patient") {
+          void sendAdminAlert({
+            kind: isSignup ? "signup" : "login",
+            name: u.name,
+            contact: u.phone || u.email,
+            method: input.method,
+          });
+        }
+      }
+    }
   } catch (error) {
     if (isMissingLoginTracking(error)) {
       console.warn(

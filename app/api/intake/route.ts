@@ -1,3 +1,5 @@
+import { isPlaceholderEmail } from "@/src/lib/auth/placeholderEmail";
+import { sendAdminAlert } from "@/src/lib/adminAlerts";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { sql } from "drizzle-orm";
@@ -79,6 +81,16 @@ export async function POST(req: Request) {
       } catch (e) {
         console.error("intake signup source", e);
       }
+    }
+
+    // Name and contact only, never the answers.
+    if (result.kind !== "existing") {
+      void sendAdminAlert({
+        kind: "intake",
+        name: result.user.name ?? null,
+        contact: isPlaceholderEmail(result.user.email) ? null : result.user.email,
+        method: result.kind === "created" ? "new patient" : "existing patient",
+      });
     }
 
     if (result.kind === "existing") {
