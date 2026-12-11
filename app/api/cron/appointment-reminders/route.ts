@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { markPastAppointmentsCompleted } from "@/src/lib/markPastAppointmentsCompleted";
 import { runAppointmentReminders } from "@/src/lib/runAppointmentReminders";
 import { runRoutineReminders } from "@/src/lib/runRoutineReminders";
+import { runCareReminders } from "@/src/lib/runCareReminders";
 export const dynamic = "force-dynamic";
 
 function authorizeCron(req: Request): boolean {
@@ -31,11 +32,17 @@ export async function GET(req: Request) {
     await markPastAppointmentsCompleted();
     const appointments = await runAppointmentReminders();
     const routine = await runRoutineReminders();
+    // A care-reminder fault must never stop the appointment and routine reminders above.
+    const care = await runCareReminders().catch((e) => {
+      console.error("care reminders", e);
+      return { sent: 0, errors: 1 };
+    });
     return NextResponse.json({
       ok: true,
       routinePlanSync: { updated: 0 },
       appointments,
       routine,
+      care,
     });
   } catch (e) {
     console.error("appointment-reminders cron", e);

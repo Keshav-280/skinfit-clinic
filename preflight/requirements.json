@@ -1381,6 +1381,25 @@
       ]
     },
     {
+      "id": "REPORT-PDF-GLANCE",
+      "title": "The downloaded report PDF carries the same at-a-glance card as the screen",
+      "source": "9 Dec 2026: 'do 3 and 4 now' (same improvements in the PDF)",
+      "checks": [
+        { "type": "present", "file": "src/lib/report/kaiReportPdf.ts", "pattern": "drawGlance" },
+        { "type": "present", "file": "components/report/UpdateKaiScanReport.tsx", "pattern": "glance," }
+      ]
+    },
+    {
+      "id": "CARE-REMINDERS",
+      "title": "Patients get one Clinic Support reminder for each doctor-added before or after treatment step, within a day of it starting",
+      "source": "Tracker item 'Before and after care reminders around treatments' (11 Dec 2026)",
+      "checks": [
+        { "type": "present", "file": "app/api/cron/appointment-reminders/route.ts", "pattern": "runCareReminders" },
+        { "type": "present", "file": "src/lib/runCareReminders.ts", "pattern": "ON CONFLICT DO NOTHING" },
+        { "type": "manual", "how": "After deploy, add a pre-treatment step starting within a day for a test patient; within 2 minutes the patient's Clinic Support chat shows one reminder, and no second one later." }
+      ]
+    },
+    {
       "id": "REMINDER-OPT-IN",
       "title": "Weekly reminders go only to patients who said yes in the popup or profile; Sunday 10 am IST; only pending items; says how to stop",
       "source": "25 Nov: 'keep Sunday 10 a.m.', 'don't send the mails to every user... a pop-up... only those users will get the reminders and emails'",
