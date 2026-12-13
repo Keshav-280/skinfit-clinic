@@ -30,7 +30,7 @@ describe("report PDF at a glance", () => {
       {
         ...base,
         takeaway: "OLDTAKEAWAYTEXT",
-        glance: { intro: "Hi Asha. Your dark spots look lighter.", lines: [{ label: "Where", text: "Breakouts: cheeks." }] },
+        glance: { intro: "Hi Asha. Your dark spots look lighter.", lines: [{ label: "Focus Areas", text: "Breakouts: cheeks." }] },
       },
       "",
       loaders

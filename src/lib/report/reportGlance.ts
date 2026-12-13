@@ -1,6 +1,6 @@
 /**
  * The labelled summary at the top of a report. Every sentence is the AI's own checked text; the
- * only value added here is "Where", read from the staff marks. Pure module.
+ * only value added here is "Focus Areas", read from the staff marks. Pure module.
  */
 import type { GeneratedGlance } from "@/src/lib/report/generateReportContent";
 
@@ -21,7 +21,7 @@ const AREA_NAMES: Record<string, string> = {
 };
 const FACE_PARTS = new Set(["forehead", "cheeks", "nose", "around the mouth", "chin and jaw"]);
 
-/** How each area is referred to in the "Needs attention" sentence. */
+/** How each area is referred to in the "Areas to Improve" sentence. */
 const AREA_WORDS: Record<string, RegExp> = {
   active_acne: /\b(breakouts?|pimples?|active acne)\b/i,
   acne_scar: /\b(acne marks?|scars?)\b/i,
@@ -32,7 +32,7 @@ const AREA_WORDS: Record<string, RegExp> = {
 
 /**
  * "Breakouts: cheeks, chin and jaw." from the stored staff marks, for the one area the
- * "Needs attention" line names. Empty if that area is not named or was not marked.
+ * "Areas to Improve" line names. Empty if that area is not named or was not marked.
  */
 export function whereLine(scores: unknown, needsAttention: string | undefined): string {
   const where = (scores as { staffReview?: { where?: Record<string, unknown> } } | null)?.staffReview?.where;
@@ -56,11 +56,11 @@ export function buildGlance(input: { llm: Llm; scores: unknown }): ReportGlance 
   if (!llm) return null;
   const first = llm.actions?.[0];
   const entries: Array<[string, string | undefined]> = [
-    ["Doing well", llm.glance?.doing_well],
-    ["Needs attention", llm.glance?.needs_attention],
-    ["Where", whereLine(input.scores, llm.glance?.needs_attention)],
-    ["This week", typeof first === "string" ? first : first?.title],
-    ["Avoid", llm.glance?.avoid],
+    ["Skin Strengths", llm.glance?.doing_well],
+    ["Areas to Improve", llm.glance?.needs_attention],
+    ["Focus Areas", whereLine(input.scores, llm.glance?.needs_attention)],
+    ["Weekly Skin Goals", typeof first === "string" ? first : first?.title],
+    ["Skin Care Cautions", llm.glance?.avoid],
   ];
   const lines = entries.flatMap(([label, text]) => (text?.trim() ? [{ label, text: text.trim() }] : []));
   const intro = opening(llm.summary ?? "");
