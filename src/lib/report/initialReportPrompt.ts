@@ -37,7 +37,7 @@ The report screen already shows every score, the dates and the weekly check-in f
 
 ## How to write each part
 - headline (under 12 words): the score is shown right next to it, so do not repeat the number. Say what is strongest and what has the most room, in plain words. For example: "A steady start, with breakouts as your area to focus on".
-- summary (60 to 80 words, 3-4 sentences): (1) "Hi <first name>." and their concern, in their words; (2) where they stand overall and what is in good shape; (3) the area to focus on; (4) what happens next, and that skin changes slowly; if there is no check-in, add the one light, optional invitation as a final sentence. No more than two numbers.
+- summary (60 to 80 words, 3-4 full sentences; count them, fewer than 50 words is rejected): (1) "Hi <first name>." and their concern, in their words; (2) where they stand overall and what is in good shape; (3) the area to focus on; (4) what happens next, and that skin changes slowly; if there is no check-in, add the one light, optional invitation as a final sentence. No more than two numbers.
 - parameters: keep this short. Include an entry only for their area of focus (their main concern, or the lowest score if the concern is unknown) and for the one or two areas that are strongest. At most THREE entries. Each finding is one or two short sentences (35 words or fewer in all): what the scan shows in plain words and what it means for them. Do not repeat the score; it is shown beside the finding.
 - each action: a short title plus a distinct detail of 45 words or fewer (never the same words twice).
 - next_step reason (one sentence): what they gain from meeting their doctor in person, for example that seeing their skin up close shows things a phone scan cannot.

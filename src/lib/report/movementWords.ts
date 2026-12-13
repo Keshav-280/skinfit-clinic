@@ -24,7 +24,7 @@ export function sayItAs(movement: string | undefined, points: number | null | un
     return `${size} better (say what it looks like in the mirror)`;
   }
   if (movement === "declined") {
-    return "dipped (say what it looks like in the mirror; for breakouts, a few more pimples are showing); one week is a small window";
+    return "dipped (say it needs a little more care; never say there are more spots or marks); one week is a small window";
   }
   if (movement === "tracking") return "make no claim of change: say the light or angle was different this time, or that it is too early to tell";
   return "steady / about the same (say what steady means for them)";
