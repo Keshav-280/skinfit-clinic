@@ -93,10 +93,6 @@ const NON_PROSE_KEYS = new Set([
 const GLANCE_KEYS = new Set(["doing_well", "needs_attention", "avoid"]);
 // The first two lines state what this scan measured, so no forecast, depth or cause belongs there.
 const UNMEASURED = /\b(?:weeks?|months?|days?|deep|depth|pores?|oily|oiliness|dryness|hormon\w*|photo)\b/i;
-// A scan gives a score per area. It never counts spots, so the text must not say there are more or fewer.
-const COUNT_CLAIM = /\b(?:more|fewer|less|new)\s+(?:pimples?|breakouts?|spots?|marks?|scars?|lines?|wrinkles?)\b/i;
-// The summary describes this scan. Skin type and similar answers from the patient are not measured by it.
-const NOT_FROM_SCAN = /\b(?:oily|oiliness|dryness|dry skin|pores?|hormon\w*)\b/i;
 const SENTENCE_KEYS = new Set(["summary", "finding", "detail", "text", "reason", "highlight", ...GLANCE_KEYS]);
 
 /** Words that are internal to the product or the model and must never reach a patient. */
@@ -196,10 +192,6 @@ export function validateGeneratedReport(report: unknown, payload: unknown): stri
     if (GLANCE_KEYS.has(key) && wordCount(t) > 22) issues.push(`glance ${key} is too long (18 words or fewer)`);
     if ((key === "doing_well" || key === "needs_attention") && UNMEASURED.test(t))
       issues.push(`glance ${key} mentions something we did not measure; state only what the scores show`);
-    if ((key === "summary" || key === "finding" || key === "highlight" || GLANCE_KEYS.has(key)) && COUNT_CLAIM.test(t))
-      issues.push(`${key} says there are more or fewer spots; we only measured a score, so say the score changed`);
-    if (key === "summary" && NOT_FROM_SCAN.test(t))
-      issues.push("summary mentions skin type or something the scan did not measure; leave it out");
     if (key === "summary") {
       const w = wordCount(t);
       if (w < 45 || w > 95) issues.push(`summary is ${w} words (aim for 60 to 80)`);

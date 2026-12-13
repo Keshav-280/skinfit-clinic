@@ -33,13 +33,6 @@ describe("report at a glance", () => {
     expect(whereLine({}, "Breakouts have the most room to improve.")).toBe("");
   });
 
-  it("rejects spot counts and skin type, which the scan did not measure", () => {
-    const check = (summary: string) => validateGeneratedReport({ summary }, {}).join();
-    expect(check("So a few more pimples are showing.")).toContain("more or fewer spots");
-    expect(check("You told us your skin is oily.")).toContain("skin type");
-    expect(check("Your breakouts score went down a little.")).not.toContain("more or fewer spots");
-  });
-
   it("rejects an over-long glance line", () => {
     const long = `${"word ".repeat(30).trim()}.`;
     expect(validateGeneratedReport({ glance: { avoid: long } }, {}).join()).toContain("glance avoid is too long");
