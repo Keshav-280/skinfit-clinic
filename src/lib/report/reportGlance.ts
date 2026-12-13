@@ -21,11 +21,24 @@ const AREA_NAMES: Record<string, string> = {
 };
 const FACE_PARTS = new Set(["forehead", "cheeks", "nose", "around the mouth", "chin and jaw"]);
 
-/** "Breakouts: cheeks, chin and jaw. Dark spots: forehead." from the stored staff review. */
-export function whereLine(scores: unknown): string {
+/** How each area is referred to in the "Needs attention" sentence. */
+const AREA_WORDS: Record<string, RegExp> = {
+  active_acne: /\b(breakouts?|pimples?|active acne)\b/i,
+  acne_scar: /\b(acne marks?|scars?)\b/i,
+  pigmentation: /\b(dark spots?|uneven)\b/i,
+  wrinkles: /\b(fine lines?|wrinkles?)\b/i,
+  sagging_volume: /\b(firmness|elasticity|sagging)\b/i,
+};
+
+/**
+ * "Breakouts: cheeks, chin and jaw." from the stored staff marks, for the one area the
+ * "Needs attention" line names. Empty if that area is not named or was not marked.
+ */
+export function whereLine(scores: unknown, needsAttention: string | undefined): string {
   const where = (scores as { staffReview?: { where?: Record<string, unknown> } } | null)?.staffReview?.where;
-  if (!where || typeof where !== "object") return "";
+  if (!where || typeof where !== "object" || !needsAttention) return "";
   return Object.entries(AREA_NAMES)
+    .filter(([key]) => AREA_WORDS[key]!.test(needsAttention))
     .flatMap(([key, name]) => {
       const raw = where[key];
       const parts = Array.isArray(raw) ? raw.filter((p): p is string => FACE_PARTS.has(p as string)) : [];
@@ -45,7 +58,7 @@ export function buildGlance(input: { llm: Llm; scores: unknown }): ReportGlance 
   const entries: Array<[string, string | undefined]> = [
     ["Doing well", llm.glance?.doing_well],
     ["Needs attention", llm.glance?.needs_attention],
-    ["Where", whereLine(input.scores)],
+    ["Where", whereLine(input.scores, llm.glance?.needs_attention)],
     ["This week", typeof first === "string" ? first : first?.title],
     ["Avoid", llm.glance?.avoid],
   ];

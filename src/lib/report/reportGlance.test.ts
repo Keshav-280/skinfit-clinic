@@ -8,7 +8,7 @@ import type { StaffShape } from "@/src/lib/staffReview/model";
 const scores = { staffReview: { where: { active_acne: ["cheeks", "chin and jaw"], pigmentation: ["forehead", "<b>"] } } };
 const llm = {
   summary: "Hi Asha. Your dark spots look a little lighter. The rest held steady.",
-  glance: { doing_well: "Breakouts are your strongest area.", avoid: "Try not to pick at spots." },
+  glance: { doing_well: "Fine lines are your strongest area.", needs_attention: "Breakouts have the most room to improve.", avoid: "Try not to pick at spots." },
   actions: [{ title: "Wear sunscreen before you step out" }],
 };
 
@@ -21,13 +21,23 @@ describe("report at a glance", () => {
   it("shows the opening of the summary, the AI lines and where staff marked", () => {
     const g = buildGlance({ llm, scores })!;
     expect(g.intro).toBe("Hi Asha. Your dark spots look a little lighter.");
-    expect(g.lines.map((l) => l.label)).toEqual(["Doing well", "Where", "This week", "Avoid"]);
-    expect(whereLine(scores)).toBe("Breakouts: cheeks, chin and jaw. Dark spots: forehead.");
+    expect(g.lines.map((l) => l.label)).toEqual(["Doing well", "Needs attention", "Where", "This week", "Avoid"]);
+    // Only the area that needs attention is located.
+    expect(whereLine(scores, llm.glance.needs_attention)).toBe("Breakouts: cheeks, chin and jaw.");
+    expect(whereLine(scores, "Dark spots have the most room to improve.")).toBe("Dark spots: forehead.");
+    expect(whereLine(scores, "Dark circles have the most room to improve.")).toBe("");
   });
 
   it("shows nothing without an AI report, and no Where line for older scans", () => {
     expect(buildGlance({ llm: null, scores })).toBeNull();
-    expect(whereLine({})).toBe("");
+    expect(whereLine({}, "Breakouts have the most room to improve.")).toBe("");
+  });
+
+  it("rejects spot counts and skin type, which the scan did not measure", () => {
+    const check = (summary: string) => validateGeneratedReport({ summary }, {}).join();
+    expect(check("So a few more pimples are showing.")).toContain("more or fewer spots");
+    expect(check("You told us your skin is oily.")).toContain("skin type");
+    expect(check("Your breakouts score went down a little.")).not.toContain("more or fewer spots");
   });
 
   it("rejects an over-long glance line", () => {
