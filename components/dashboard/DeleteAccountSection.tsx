@@ -40,8 +40,9 @@ export function DeleteAccountSection() {
     <section className={`${patientDashboardCard} p-5 sm:p-6`}>
       <h2 className={patientSectionTitle}>Delete account</h2>
       <p className={`mt-1 ${patientMuted}`}>
-        Permanently delete your account and everything linked to it: scans, photos, reports,
-        check-ins, rewards and chat. This cannot be undone.
+        Permanently delete your account, scan results, reports, check-ins, rewards and chat.
+        This cannot be undone. Your uploaded photos are kept to train our model; if you want
+        them removed, tell us before you delete your account.
       </p>
       {!open ? (
         <button

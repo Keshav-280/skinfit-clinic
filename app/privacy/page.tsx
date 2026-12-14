@@ -93,7 +93,7 @@ export default function PrivacyPage() {
         <LegalBulletList
           items={[
             "Data is retained while your account is active and as needed for care continuity, security, and legal obligations.",
-            "You can delete your account yourself at any time from your profile, or at my.skinfitwellness.in/delete-account. Deletion removes your profile, scans, reports, check-ins, rewards and chat from our systems. Scan photos kept for improving our skin-analysis model are removed whenever you ask us to, as described in section 3. Records a clinic must keep by law, such as billing records for visits you attended, may be retained by the clinic.",
+            "You can delete your account yourself at any time from your profile, or at my.skinfitwellness.in/delete-account. Deletion removes your profile, scan results, reports, check-ins, rewards and chat from our systems. Photos and other files you uploaded are not erased by this; scan photos are kept to improve our skin-analysis model, as described in section 3. If you want your photos removed, ask us before you delete your account, because afterwards we can no longer tell which photos were yours. Records a clinic must keep by law, such as billing records for visits you attended, may be retained by the clinic.",
             "HTTPS/TLS in transit, hashed passwords, secure device storage for tokens, and role-based access for clinic staff.",
           ]}
         />

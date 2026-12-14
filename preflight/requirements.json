@@ -1438,6 +1438,17 @@
       ]
     },
     {
+      "id": "DELETE-ACCOUNT-PHOTOS-WORDING",
+      "title": "Delete-account, profile, privacy page and privacy PDF say uploaded photos are kept and must be removed on request before deleting the account",
+      "source": "Founder, 14 December 2026: fix the delete-account wording and push it",
+      "checks": [
+        { "type": "present", "file": "app/delete-account/page.tsx", "pattern": "ask us before you delete your account" },
+        { "type": "present", "file": "components/dashboard/DeleteAccountSection.tsx", "pattern": "tell us before you delete your account" },
+        { "type": "present", "file": "app/privacy/page.tsx", "pattern": "ask us before you delete your account" },
+        { "type": "present", "file": "src/lib/privacyDocument.ts", "pattern": "ask us before you delete your account" }
+      ]
+    },
+    {
       "id": "REMINDER-OPT-IN",
       "title": "Weekly reminders go only to patients who said yes in the popup or profile; Sunday 10 am IST; only pending items; says how to stop",
       "source": "25 Nov: 'keep Sunday 10 a.m.', 'don't send the mails to every user... a pop-up... only those users will get the reminders and emails'",

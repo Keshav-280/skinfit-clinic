@@ -43,7 +43,7 @@ export default function DeleteAccountPage() {
         <LegalBulletList
           items={[
             "Your profile and sign-in details.",
-            "Your scans, scan photos and skin reports.",
+            "Your scan results and skin reports.",
             "Your weekly check-ins, questionnaire answers and history.",
             "Your rewards points and referral records.",
             "Your chat messages and appointment requests.",
@@ -52,6 +52,12 @@ export default function DeleteAccountPage() {
         <p>Deletion is permanent and takes effect immediately.</p>
       </LegalSection>
       <LegalSection title="What we may keep">
+        <p>
+          Photos and other files you uploaded are not erased when you delete your account.
+          We keep scan photos to train and improve our skin-analysis model. If you want your
+          photos removed, ask us before you delete your account: after deletion we can no
+          longer tell which photos were yours.
+        </p>
         <p>
           Records a clinic must keep by law (for example billing records for visits you
           attended) may be retained by the clinic as required by Indian law.

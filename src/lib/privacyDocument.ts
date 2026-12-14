@@ -51,6 +51,7 @@ export const PRIVACY_DOC_SECTIONS: PrivacyDocSection[] = [
     items: [
       "While your account is active, and as needed for your care, security and the law.",
       "You can delete your account any time from your profile. Records a clinic must keep by law, such as billing for visits you attended, may stay with the clinic.",
+      "Deleting your account does not erase the photos you uploaded. If you want them removed, ask us before you delete your account, because afterwards we can no longer tell which photos were yours.",
       "Copies kept for backups are removed within 14 days.",
     ],
   },
