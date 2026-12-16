@@ -7,6 +7,8 @@ import type { ConcernChipId } from "@/components/dashboard/ConcernChips";
 import { dismissUnreadReadyScan } from "@/src/lib/scanJobNotifications";
 import type { MovementGroups } from "@/src/lib/report/buildMovementGroups";
 import type { KaiReportParamRow } from "@/src/lib/kaiReportMapping";
+import { SkinRadarCard, SkinTypeCard } from "./SkinProfileCards";
+import type { SkinTypeCode } from "@/src/lib/report/priorities";
 import { ReportSummaryCard } from "./ReportSummaryCard";
 import type { ReportGlance } from "@/src/lib/report/reportGlance";
 import type {
@@ -67,6 +69,7 @@ export type UpdateKaiScanReportProps = {
   parameters: KaiReportParamRow[];
   movementGroups: MovementGroups;
   glance?: ReportGlance | null;
+  skinType?: SkinTypeCode | null;
   attributionCards: Array<{ label: string; text: string }>;
   weekRecap: Array<{ label: string; value: string }>;
   weekHighlight?: string | null;
@@ -100,6 +103,7 @@ export function UpdateKaiScanReport({
   parameters,
   movementGroups,
   glance,
+  skinType,
   attributionCards,
   weekRecap,
   weekHighlight,
@@ -151,6 +155,7 @@ export function UpdateKaiScanReport({
     position,
     scanImages: scanImages.map((s) => ({ url: s.url, label: s.label })),
     glance,
+    skinType,
     parameters: pdfParamsFromRows(parameters),
     actions,
     actionsHeading: "Focus next week",
@@ -220,6 +225,13 @@ export function UpdateKaiScanReport({
             onWatchChip={selectConcern}
           />
         </div>
+
+        <p className="mx-auto w-fit rounded-full bg-white px-3 py-1.5 text-center text-[11px] font-medium text-[#5B6478] ring-1 ring-[#E4E6F0]">
+          Scores are out of 100. 100 is the best and 1 is the lowest.
+        </p>
+
+        {skinType ? <SkinTypeCard skinType={skinType} /> : null}
+        <SkinRadarCard parameters={parameters} />
 
         {glance ? (
           <div className="report-enter report-enter-d2">

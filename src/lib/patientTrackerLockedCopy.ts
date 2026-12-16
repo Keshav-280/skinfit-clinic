@@ -106,7 +106,7 @@ function rewriteKnownCausePatterns(body: string, tone: CauseTone): string {
   if (tone === "drag") {
     if (/incomplete routine|routine was incomplete|missed/.test(lower)) {
       if (/sagging|volume|wrinkle/.test(lower)) {
-        return "An inconsistent routine may have slowed progress on sagging and volume.";
+        return "An inconsistent routine may have slowed progress on sagging and collagen.";
       }
       if (/acne|pigment|wrinkle|under.?eye/.test(lower)) {
         return "Missed routine days may have made this area harder to keep steady.";

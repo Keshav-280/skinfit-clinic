@@ -6,6 +6,7 @@
 /** Report viewer sites and the data server behind each. Nothing else is ever called. */
 const VIEWER_HOSTS: Record<string, string> = {
   "ff.sdetect.vip": "https://a3ff-api.bitmoji-zm.com",
+  "ff-emerge.sdetect.vip": "https://a3ff-api-emerge.bitmoji-zm.com",
   "cn.sdetect.vip": "https://a3cn-api.bitmoji-zm.com",
   "eu.sdetect.vip": "https://a3eu-api.bitmoji-zm.com",
 };
@@ -35,6 +36,70 @@ export function parseReportLink(raw: string): ReportLink | null {
   const token = params.get("token") ?? "";
   if (!/^[A-Za-z0-9_-]{4,64}$/.test(reportSn) || token.length < 8 || token.length > 600) return null;
   return { apiBase, reportSn, token };
+}
+
+/** The data servers we already trust. */
+export const KNOWN_API_BASES: readonly string[] = [...new Set(Object.values(VIEWER_HOSTS))];
+
+/**
+ * The report number and key from a link at ANY https address, for when the maker moves its viewer
+ * again. The address itself is never trusted or called: these two values are only ever sent to the
+ * maker's own data servers, and only a real report that comes back from them is accepted.
+ */
+export function looseReportLink(raw: string): { host: string; reportSn: string; token: string } | null {
+  const url = httpsUrl(raw);
+  if (!url) return null;
+  const params = new URLSearchParams(url.hash.split("?")[1] ?? url.search);
+  const reportSn = params.get("report_sn") ?? "";
+  const token = params.get("token") ?? "";
+  if (!/^[A-Za-z0-9_-]{4,64}$/.test(reportSn) || token.length < 8 || token.length > 600) return null;
+  return { host: url.hostname, reportSn, token };
+}
+
+/** The maker's own viewer sites say in /h5app/config.js which data server they use. */
+export const isMakerViewerHost = (host: string) => /^[a-z0-9-]+\.sdetect\.vip$/i.test(host);
+
+export function apiBaseFromViewerConfig(config: string): string | null {
+  const m = /server\s*:\s*['"](https:\/\/[a-z0-9-]+\.bitmoji-zm\.com)\/?['"]/i.exec(config);
+  return m ? m[1]!.toLowerCase() : null;
+}
+
+const obj = (v: unknown) => (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
+
+/**
+ * The newer viewer (GetData + GetOverAllData) reshaped into the older report data, so one reader
+ * serves both. Region 1, 2, 3 are left, front, right and light 1 is white light, as before.
+ */
+export function fromViewerData(getData: unknown, overAllData: unknown): Record<string, unknown> {
+  const d = obj(getData);
+  const overAll = obj(obj(overAllData).OverAll);
+  const customer = obj(obj(overAllData).Customer);
+  const urls = obj(d.Urls);
+  const base = typeof d.BaseURL === "string" ? d.BaseURL.replace(/\/+$/, "") : "";
+  const images = obj(d.Source).Images;
+  const rows = Array.isArray(d.result) ? d.result.map(obj) : [];
+  const sex = String(customer.sex ?? "");
+  return {
+    Score: overAll.score,
+    DeviceCreateTime: overAll.create_time,
+    LevelName: obj(overAll.skin_16x).level_name,
+    Customer: {
+      Name: customer.name,
+      Sex: sex === "\u7537" ? "Male" : sex === "\u5973" ? "Female" : sex,
+      Age: customer.age,
+      Count: customer.count,
+    },
+    CollectImage: (Array.isArray(images) ? images.map(obj) : []).map((i) => {
+      const pic = typeof i.Pic === "string" ? i.Pic : "";
+      const signed = typeof urls[pic] === "string" ? (urls[pic] as string) : pic;
+      return {
+        FaceType: i.RegionId,
+        LightType: i.LightId,
+        Pic: /^https:/i.test(signed) ? signed : base && signed ? `${base}/${signed}` : "",
+      };
+    }),
+    ResultDetail: rows.map((r) => ({ Name: r.Name, FaceType: r.RegionId, Score: r.Score })),
+  };
 }
 
 /** Photos may only be fetched from the machine maker's storage. */
@@ -93,7 +158,9 @@ export function readMedixoraData(data: unknown): MedixoraReport {
 
   const rows = new Map<string, ScoreRow>();
   for (const item of list(d.ResultDetail)) {
-    const name = str(item.Name);
+    // The two viewers capitalise names differently ("Deep pigment", "Deep Pigment").
+    const raw = str(item.Name);
+    const name = SCORE_ORDER.find((n) => n.toLowerCase() === raw.toLowerCase()) ?? raw;
     const view = VIEWS.find((v) => FACE_TYPE[v] === str(item.FaceType));
     const score = num(item.Score);
     if (!name || !view || score == null) continue;

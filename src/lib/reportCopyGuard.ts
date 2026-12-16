@@ -199,6 +199,8 @@ export function validateGeneratedReport(report: unknown, payload: unknown): stri
     if (MEDICAL_ADVICE_TERMS.test(t)) issues.push(`medical advice term in ${key}`);
     if (NON_CONSUMER_TERMS.test(t)) issues.push(`clinical jargon in ${key}`);
     if (/\bgrade\s+[A-E][+-]?\b/i.test(t)) issues.push(`letter grade in ${key}`);
+    if (/\bfrom\s+\d{1,3}(\/100)?\s+to\s+\d{1,3}\b/i.test(t)) issues.push(`two scores side by side in ${key} (readers take scores for counts: say better or not as good, in words)`);
+    if (/\b(strongest|weakest)\b/i.test(t)) issues.push(`unclear word in ${key} (say "looks good" or "needs care", not strongest or weakest)`);
     if (t.includes("!")) issues.push(`exclamation mark in ${key}`);
     if (/\bDr\.?\s+[A-Z]|\bRuby\b|\bDoctor\s+[A-Z][a-z]+/.test(t)) issues.push(`names a doctor in ${key} (say "your doctor")`);
     if (/\bdeclin\w*|\bdecreas\w*/i.test(t)) issues.push(`ambiguous word (declined) in ${key}`);

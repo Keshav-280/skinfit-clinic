@@ -1,3 +1,4 @@
+import { AREA_TITLES, pickPriorities } from "@/src/lib/report/priorities";
 import { clinicMarks } from "@/src/lib/staffReview/reportInput";
 import { comparableScanCondition } from "@/src/lib/staffReview/sql";
 import { and, asc, desc, eq, lt } from "drizzle-orm";
@@ -139,6 +140,15 @@ export async function generateAndPersistKaiReport(
     skin_type: user.skinType,
     fitzpatrick: user.fitzpatrick,
     primary_concern: user.primaryConcern,
+    // Decided by the clinic's rule from this scan's scores and the questionnaire.
+    top_priority_area: (() => {
+      const [top] = pickPriorities(
+        Object.fromEntries(paramRows.map((p) => [p.key === "acne_scars" ? "acne_scar" : p.key, p.score100])),
+        user.primaryConcern,
+        typeof user.age === "number" && user.age < 35 ? ["wrinkles"] : []
+      );
+      return top ? AREA_TITLES[top] : null;
+    })(),
     // The profile calls this the 'Primary goal'. Either may be the one the patient filled in.
     main_goal: user.primaryGoal,
     under_clinic_care: scoresUnlocked,

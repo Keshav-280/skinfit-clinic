@@ -16,6 +16,9 @@ import { getEmailReminderChoice } from "@/src/lib/reminders/emailPrefs";
 import { scheduleReportGeneration } from "@/src/lib/report/reportGenerationQueue";
 import { scanDisplayResolvedFromRow } from "@/src/lib/resolveScanDisplayScores";
 import { scanImageNextResponse } from "@/src/lib/scanImageHttpResponse";
+import { sixFromMachine } from "@/src/lib/medixora/glance";
+import { formatScanDate, type ScoreRow } from "@/src/lib/medixora/report";
+import { ensureMedixoraSchema } from "@/src/lib/medixora/store";
 import { ensureScanReviewSchema } from "@/src/lib/scanReview/hold";
 import { publishScan, type PendingScan } from "@/src/lib/scanReview/publish";
 import { POSE_OF_VIEW, staffScanFromPending } from "@/src/lib/staffReview/build";
@@ -216,6 +219,23 @@ export async function reviewPhoto(id: string, view: PhotoView): Promise<Response
   });
 }
 
+/** The newest in-clinic machine report of this patient, mapped to the six areas. */
+async function latestMachineScores(userId: string) {
+  try {
+    await ensureMedixoraSchema();
+    const [row] = await rows(
+      sql`SELECT scanned_at, scores FROM medixora_scans
+          WHERE patient_user_id = ${userId} ORDER BY scanned_at DESC NULLS LAST LIMIT 1`
+    );
+    return row
+      ? { scannedAt: formatScanDate(String(row.scanned_at ?? "")), scores: sixFromMachine((row.scores ?? []) as ScoreRow[]) }
+      : null;
+  } catch (e) {
+    console.warn("[skin-review] machine scores unavailable", e instanceof Error ? e.message : e);
+    return null;
+  }
+}
+
 /** Everything the marking screen needs. The model's scores are a reference for staff only. */
 export async function reviewCase(id: string) {
   const r = await loadReview(id);
@@ -248,6 +268,7 @@ export async function reviewCase(id: string) {
         ORDER BY captured_at DESC LIMIT 1`
   );
   const before = previous ? readStaffReview({ staffReview: previous.submitted }) : null;
+  const machine = await latestMachineScores(userId);
   const photos = pending ? posePhotos(pending) : { front: null, left: null, right: null };
 
   return {
@@ -264,6 +285,7 @@ export async function reviewCase(id: string) {
       right: photos.right != null,
     },
     aiScores,
+    machine,
     draft: (r.draft ?? null) as unknown,
     submitted: readStaffReview({ staffReview: r.submitted }),
     previous: before

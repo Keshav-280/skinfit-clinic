@@ -49,7 +49,7 @@ export function plainWords(text: string): string {
     .replace(/\bacne scars?\b/gi, "acne marks")
     .replace(/\bunder-?eye\b/gi, "dark circles")
     .replace(/\bwrinkles\b/gi, "fine lines")
-    .replace(/\bsagging(?: and| &)? volume\b/gi, "firmness")
+    .replace(/\bsagging(?: and| &)? (?:volume|collagen)\b/gi, "firmness")
     .replace(/\bbaseline\b/gi, "starting point");
 }
 

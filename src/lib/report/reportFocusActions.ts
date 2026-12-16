@@ -236,8 +236,8 @@ function baseTemplateForParam(
   if (key === "sagging_volume") {
     return {
       parameter: key,
-      title: "Support volume with protein and resistance",
-      detail: `Sagging and volume is ${score} (${trend}). ${
+      title: "Support collagen with protein and resistance",
+      detail: `Sagging and collagen is ${score} (${trend}). ${
         bits.nutrition
           ? `Diet this week: ${bits.nutrition.toLowerCase()}`
           : bits.exercise

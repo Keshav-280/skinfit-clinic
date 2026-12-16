@@ -14,6 +14,7 @@ import { invalidateUserHistoryCache } from "@/src/lib/infra";
 import {
   clinicDeviceReportDisplayTitle,
   clinicDeviceReportLabel,
+  withoutDeviceName,
   sanitizeClinicReportFileName,
   type ClinicDeviceReportKind,
   type PatientDeviceReportRow,
@@ -113,7 +114,7 @@ export function clinicReportGmailShareHref(params: {
     patientEmail: email,
     appBaseUrl: params.appBaseUrl,
   });
-  const subject = encodeURIComponent(`Your SkinFit skin analysis report - ${params.title}`);
+  const subject = encodeURIComponent(`Your SkinFit skin analysis report - ${withoutDeviceName(params.title)}`);
   const body = encodeURIComponent(
     `Hi ${name},\n\nYour skin analysis report from SkinFit Wellness is ready. The PDF is attached to this email.\n\n${access.text}\n\n- SkinFit Wellness`
   );
@@ -216,7 +217,7 @@ export async function sendClinicExternalReport(params: {
 
   await invalidateUserHistoryCache(patient.id);
 
-  const message = `Your clinic skin analysis report "${report.title}" is ready. Open Past Reports in the app to view it.`;
+  const message = `Your clinic skin analysis report "${withoutDeviceName(report.title)}" is ready. Open Past Reports in the app to view it.`;
 
   await sendClinicSupportMessage({
     patientId: patient.id,
@@ -423,7 +424,7 @@ function clinicReportEmailCopy(params: {
     patientEmail: params.patientEmail,
     appBaseUrl: params.appBaseUrl,
   });
-  const subject = `Your SkinFit skin analysis report - ${params.title}`;
+  const subject = `Your SkinFit skin analysis report - ${withoutDeviceName(params.title)}`;
   const text = `Hi ${name},
 
 Your skin analysis report from SkinFit Wellness is ready. The PDF is attached to this email.
@@ -438,7 +439,7 @@ ${access.text}
 ${access.html}
 <p style="font-family:system-ui,sans-serif;font-size:14px;color:#71717a;margin:16px 0 0">- SkinFit Wellness</p>`;
 
-  return { subject, text, html, filename: `${params.title.replace(/[^a-zA-Z0-9._-]+/g, "_").slice(0, 80)}.pdf` };
+  return { subject, text, html, filename: `${withoutDeviceName(params.title).replace(/[^a-zA-Z0-9._-]+/g, "_").slice(0, 80)}.pdf` };
 }
 
 /** Send report to patient inbox via SMTP (PDF attached). */
@@ -689,7 +690,7 @@ export async function readClinicDeviceReportFile(row: {
         : mime.startsWith("image/")
           ? "jpg"
           : "pdf";
-  const titled = row.title.trim();
+  const titled = withoutDeviceName(row.title.trim());
   const hasExt = /\.[a-z0-9]{2,8}$/i.test(titled);
   const fileName = sanitizeClinicReportFileName(
     hasExt ? titled : `${titled || "report"}.${ext}`,
@@ -728,7 +729,7 @@ export async function publishDeviceReportForPatient(params: {
         : mime === "image/webp"
           ? "webp"
           : "jpg";
-  let title = sanitizeClinicReportFileName(params.file.name, ext);
+  let title = sanitizeClinicReportFileName(withoutDeviceName(params.file.name), ext);
   const pdfBuffer = Buffer.from(await params.file.arrayBuffer());
   if (!pdfBuffer.length) {
     return { ok: false, error: "EMPTY_FILE", status: 400 };

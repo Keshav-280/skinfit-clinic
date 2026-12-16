@@ -58,7 +58,7 @@ function drawScoresPage(doc: jsPDF, report: MedixoraReport, logo: Awaited<Return
   doc.addImage(logo.dataUrl, "PNG", M, (20 - logo.displayH) / 2, logo.displayW, logo.displayH);
   text("Detailed measurements", RIGHT, 12.5, 10.5, NAVY, false, "right");
   rule(20, NAVY, 0.6);
-  text("All scores are out of 100, shown for each camera view.", M, 29, 9, MUTED);
+  text("All scores are out of 100: 100 is the best and 1 is the lowest. Shown for each camera view.", M, 29, 9, MUTED);
 
   // Column positions: name, three views, front score as a bar, rating in words.
   const views = [82, 99, 116];
@@ -114,7 +114,50 @@ function drawScoresPage(doc: jsPDF, report: MedixoraReport, logo: Awaited<Return
 
   rule(H - 17, NAVY, 0.35);
   text("Rating uses the front view: Good 60 and above, Fair 40 to 59, Needs care below 40.", M, H - 11.5, 7.8, MUTED);
-  text("Measured by the Medixora skin analyser.", M, H - 7.5, 7.8, MUTED);
+  text("Measured by the in-clinic skin analyser.", M, H - 7.5, 7.8, MUTED);
+}
+
+/** The earlier in-clinic scan to compare with: machine photos are only ever set beside machine photos. */
+export type EarlierScan = { photo: Photo; scannedAt: string };
+
+function drawThenNowPage(
+  doc: jsPDF,
+  then: EarlierScan,
+  now: EarlierScan,
+  logo: Awaited<ReturnType<typeof loadHeaderLogo>>
+) {
+  doc.addPage();
+  doc.setFillColor(...WHITE);
+  doc.rect(0, 0, W, H, "F");
+  doc.addImage(logo.dataUrl, "PNG", M, (20 - logo.displayH) / 2, logo.displayW, logo.displayH);
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(10.5);
+  doc.setTextColor(...NAVY);
+  doc.text("Then and now", RIGHT, 12.5, { align: "right" });
+  doc.setDrawColor(...NAVY);
+  doc.setLineWidth(0.6);
+  doc.line(M, 20, RIGHT, 20);
+
+  const gap = 6;
+  const boxW = (W - 2 * M - gap) / 2;
+  const boxH = 150;
+  [
+    { label: "Previous clinic scan", scan: then, x: M },
+    { label: "This clinic scan", scan: now, x: M + boxW + gap },
+  ].forEach(({ label, scan, x }) => {
+    const scale = Math.min(boxW / scan.photo.width, boxH / scan.photo.height);
+    const w = scan.photo.width * scale;
+    const h = scan.photo.height * scale;
+    doc.addImage(scan.photo.jpeg.toString("base64"), "JPEG", x + (boxW - w) / 2, 34, w, h);
+    doc.setFontSize(10);
+    doc.setTextColor(...INK);
+    doc.text(label, x + boxW / 2, 40 + h, { align: "center" });
+    doc.setTextColor(...MUTED);
+    doc.text(formatScanDate(scan.scannedAt), x + boxW / 2, 45.5 + h, { align: "center" });
+  });
+  doc.setFontSize(8.5);
+  doc.setTextColor(...MUTED);
+  doc.text("Both photos were taken on the clinic skin analyser. Phone scans are compared separately in the app.", M, H - 10);
 }
 
 /** The FLO Santé design (page one) followed by the full score table (page two). */
@@ -123,6 +166,7 @@ export async function buildMedixoraPdf(opts: {
   report: MedixoraReport;
   content: KaiReportContent;
   photos: Record<View, Photo | null>;
+  previous?: EarlierScan | null;
 }): Promise<Buffer> {
   const { report, photos, content } = opts;
   const gender = report.customer.gender.trim();
@@ -155,6 +199,14 @@ export async function buildMedixoraPdf(opts: {
       reportSn: null,
     },
     content,
-    { eventLabel: "SkinFit Wellness", appendix: (doc) => drawScoresPage(doc, report, logo) }
+    {
+      eventLabel: "SkinFit Wellness",
+      appendix: (doc) => {
+        drawScoresPage(doc, report, logo);
+        if (opts.previous && photos.front) {
+          drawThenNowPage(doc, opts.previous, { photo: photos.front, scannedAt: report.scannedAt }, logo);
+        }
+      },
+    }
   );
 }

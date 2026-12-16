@@ -76,7 +76,7 @@ const PARAM_TILES: {
   },
   {
     key: "sagging_volume",
-    label: "Volume",
+    label: "Collagen",
     fullLabel: RAG_KAI_PARAM_LABELS.sagging_volume,
     slugKey: "sagging_volume",
     Icon: Layers,
@@ -666,7 +666,7 @@ function paramHoverLine(key: SkinDNAParamKey, score: number): string {
       if (mid) return "Shadow still shows - one cool-hour bedtime beats a new eye cream";
       return "Puff and darkness need rest first - skip stacking another eye product";
     case "sagging_volume":
-      if (high) return "Volume is holding - protein at meals supports this more than extra cream";
+      if (high) return "Collagen is holding - protein at meals supports this more than extra cream";
       if (mid) return "Firmness moves slowly - two short resistance sessions beat extra product";
       return "This marker needs months - keep protein in and the same scan setup";
   }

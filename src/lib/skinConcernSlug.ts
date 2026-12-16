@@ -21,7 +21,7 @@ const SLUG_TO_LABEL: Record<SkinConcernSlug, string> = {
   wrinkles: "Wrinkles",
   "under-eye": "Under Eye",
   "acne-scar": "Acne Scar",
-  "sagging-volume": "Sagging & Volume",
+  "sagging-volume": "Sagging & Collagen",
   hydration: "Hydration",
   texture: "Texture",
 };
@@ -56,6 +56,8 @@ const LABEL_TO_SLUG: Record<string, SkinConcernSlug> = {
   "Acne Scars": "acne-scar",
   "Sagging & Volume": "sagging-volume",
   "Sagging Volume": "sagging-volume",
+  "Sagging & Collagen": "sagging-volume",
+  "Sagging & collagen": "sagging-volume",
   Hydration: "hydration",
   HYDRATION: "hydration",
   Texture: "texture",

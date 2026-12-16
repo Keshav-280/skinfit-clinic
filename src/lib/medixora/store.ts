@@ -1,3 +1,9 @@
+import { colorFor } from "@/src/lib/medixora/content";
+import { editsFromContent, type ReportEdits } from "@/src/lib/medixora/edits";
+import { machineGlance } from "@/src/lib/medixora/glance";
+import type { MedixoraReport } from "@/src/lib/medixora/report";
+import { kaiScoreGradeBand, kaiScoreLabel } from "@/src/lib/sdetectReport/aiReport";
+import sharp from "sharp";
 import { and, desc, eq, ilike, or, sql } from "drizzle-orm";
 import { db } from "@/src/db";
 import { clinicExternalReports, users } from "@/src/db/schema";
@@ -25,6 +31,8 @@ const STATEMENTS = [
     saved_by uuid REFERENCES users(id) ON DELETE SET NULL,
     created_at timestamptz NOT NULL DEFAULT now()
   )`,
+  // The front photo is kept so the next machine report can show then and now.
+  `ALTER TABLE medixora_scans ADD COLUMN IF NOT EXISTS front_photo_path text`,
   `CREATE INDEX IF NOT EXISTS medixora_scans_patient_idx
     ON medixora_scans (patient_user_id, created_at DESC)`,
 ];
@@ -154,11 +162,76 @@ export async function findSavedReport(reportKey: string) {
     : null;
 }
 
+/** The newest earlier machine scan of this patient that has a saved front photo. */
+async function earlierScan(patientId: string, scannedAt: string) {
+  if (!scannedAt) return null;
+  try {
+    const row = (
+      await db.execute(
+        sql`SELECT front_photo_path, scanned_at FROM medixora_scans
+            WHERE patient_user_id = ${patientId} AND front_photo_path IS NOT NULL AND scanned_at < ${scannedAt}
+            ORDER BY scanned_at DESC LIMIT 1`
+      )
+    ).rows[0] as Record<string, unknown> | undefined;
+    if (!row) return null;
+    const jpeg = await getStorage().read(String(row.front_photo_path));
+    const { width, height } = await sharp(jpeg).metadata();
+    return width && height ? { photo: { jpeg, width, height }, scannedAt: String(row.scanned_at) } : null;
+  } catch (e) {
+    console.warn("medixora earlier scan unavailable", e instanceof Error ? e.message : e);
+    return null;
+  }
+}
+
+async function concernOf(patientId: string): Promise<string | null> {
+  const [row] = await db.select({ concern: users.primaryConcern }).from(users).where(eq(users.id, patientId)).limit(1);
+  return row?.concern ?? null;
+}
+
+/** The report's words, ready for the doctor to check: the machine's, with a glance built from its scores. */
+async function writtenContent(patientId: string, report: MedixoraReport) {
+  const { content, hasProse } = await buildReportContent(report);
+  const age = Number(report.customer.age) || null;
+  return {
+    hasProse,
+    content: { ...content, glance: machineGlance(report.scores, { concern: await concernOf(patientId), age }) },
+  };
+}
+
+/** What the doctor edits before sending. Nothing is saved. */
+export async function draftMedixoraReport(patientId: string, link: string): Promise<ReportEdits> {
+  const patient = await findPatient(patientId);
+  if (!patient) throw new MedixoraError("Patient not found.");
+  const { report } = await fetchMedixoraReport(link);
+  const { content } = await writtenContent(patient.id, report);
+  return editsFromContent(content, report.customer);
+}
+
+/** Puts the doctor's words and numbers into the report. The machine's measurement table is left alone. */
+async function editedContent(report: MedixoraReport, edits: ReportEdits) {
+  const { content } = await buildReportContent(report, async () => ({ skinTypeSummary: "", commentaries: [], insight: "" }));
+  const { grade, band } = kaiScoreGradeBand(edits.overallScore);
+  return {
+    ...content,
+    skinTypeCode: edits.skinTypeCode || "-",
+    skinTypePlain: edits.skinTypePlain,
+    skinTypeSummary: edits.skinTypeSummary,
+    kaiScore: edits.overallScore,
+    kaiScoreLabel: kaiScoreLabel(edits.overallScore),
+    kaiScoreGrade: grade,
+    kaiScoreBand: band,
+    observations: edits.observations.map((o) => ({ ...o, color: colorFor(o.score) })),
+    insight: edits.insight,
+    glance: edits.glance,
+  };
+}
+
 /** Fetches the report again, builds the SkinFit PDF and puts it in the patient's history. */
 export async function saveMedixoraReport(opts: {
   patientId: string;
   link: string;
   staffId: string;
+  edits?: ReportEdits | null;
 }): Promise<{ reportId: string; alreadySaved: boolean; withoutText?: boolean }> {
   const patient = await findPatient(opts.patientId);
   if (!patient) throw new MedixoraError("Patient not found.");
@@ -174,11 +247,29 @@ export async function saveMedixoraReport(opts: {
   if (existing) return refuseOrReuse(existing);
 
   const photos = await fetchReportPhotos(report);
-  const { content, hasProse } = await buildReportContent(report);
-  const pdf = await buildMedixoraPdf({ patient, report, content, photos });
+  const { content, hasProse } = opts.edits
+    ? { content: await editedContent(report, opts.edits), hasProse: true }
+    : await writtenContent(patient.id, report);
+  const shown = opts.edits
+    ? { ...report, customer: { ...report.customer, age: opts.edits.age, gender: opts.edits.gender } }
+    : report;
+  const previous = await earlierScan(patient.id, report.scannedAt);
+  const pdf = await buildMedixoraPdf({ patient, report: shown, content, photos, previous });
   const title = `Skin Analysis Report - ${formatScanDate(report.scannedAt)}`;
   const storage = getStorage();
   const uploaded = await storage.upload("reports", `skinfit-skin-analysis-${key.slice(0, 12)}.pdf`, pdf, "application/pdf");
+
+  // Losing this photo only means the next report has no then-and-now page.
+  const frontPhotoPath = photos.front
+    ? await storage
+        .upload("reports", `skinfit-front-${key.slice(0, 12)}.jpg`, photos.front.jpeg, "image/jpeg")
+        .then((u) => u.path)
+        .catch(() => null)
+    : null;
+  const discard = async () => {
+    await storage.delete(uploaded.path).catch(() => {});
+    if (frontPhotoPath) await storage.delete(frontPhotoPath).catch(() => {});
+  };
 
   let reportId: string | null = null;
   try {
@@ -204,19 +295,19 @@ export async function saveMedixoraReport(opts: {
         .returning({ id: clinicExternalReports.id });
       if (!row) throw new Error("report row was not created");
       await tx.execute(
-        sql`INSERT INTO medixora_scans (report_key, patient_user_id, clinic_report_id, scanned_at, overall_score, scores, saved_by)
+        sql`INSERT INTO medixora_scans (report_key, patient_user_id, clinic_report_id, scanned_at, overall_score, scores, saved_by, front_photo_path)
             VALUES (${key}, ${patient.id}, ${row.id}, ${report.scannedAt || null}, ${report.overallScore},
-                    ${JSON.stringify(report.scores)}::jsonb, ${opts.staffId})`
+                    ${JSON.stringify(report.scores)}::jsonb, ${opts.staffId}, ${frontPhotoPath})`
       );
       return row.id;
     });
   } catch (e) {
-    await storage.delete(uploaded.path).catch(() => {});
+    await discard();
     throw e;
   }
   if (!reportId) {
     // Someone saved the same report a moment ago.
-    await storage.delete(uploaded.path).catch(() => {});
+    await discard();
     const saved = await findSavedReport(key);
     if (saved) return refuseOrReuse(saved);
     throw new MedixoraError("Could not save. Please try again.");
@@ -237,6 +328,13 @@ export async function saveMedixoraReport(opts: {
 export async function removeMedixoraReport(patientId: string, reportId: string): Promise<boolean> {
   if (!isUuid(patientId) || !isUuid(reportId)) return false;
   await ensureMedixoraSchema();
+  // Read before the row is removed with the report.
+  const kept = (
+    await db.execute(
+      sql`SELECT front_photo_path FROM medixora_scans
+          WHERE clinic_report_id = ${reportId} AND patient_user_id = ${patientId}`
+    )
+  ).rows[0] as Record<string, unknown> | undefined;
   const [row] = await db
     .delete(clinicExternalReports)
     .where(
@@ -248,6 +346,7 @@ export async function removeMedixoraReport(patientId: string, reportId: string):
     )
     .returning({ storagePath: clinicExternalReports.storagePath });
   if (!row) return false;
+  if (kept?.front_photo_path) await getStorage().delete(String(kept.front_photo_path)).catch(() => {});
   if (row.storagePath) {
     await getStorage()
       .delete(row.storagePath)

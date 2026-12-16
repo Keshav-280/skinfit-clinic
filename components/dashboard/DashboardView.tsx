@@ -683,7 +683,7 @@ export function DashboardView({
           <div className="space-y-1">
             <h2 className="text-lg font-bold text-zinc-900">Skin Parameter Analysis</h2>
             <p className="max-w-2xl text-xs leading-relaxed text-zinc-500">
-              The AI tracker analyzes 6 kAI parameters (Active Acne, Sagging &amp; Volume,
+              The AI tracker analyzes 6 kAI parameters (Active Acne, Sagging &amp; Collagen,
               Wrinkles, Acne Scar, Under Eye, Pigmentation). Higher is better.
             </p>
           </div>

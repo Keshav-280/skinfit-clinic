@@ -76,7 +76,7 @@ function shownScoresText(s: ChatScan): string {
     part("pigmentation", v.pigmentation),
     part("wrinkles", v.wrinkles),
     part(est.has("under_eye") ? "under-eye (estimate, retake suggested)" : "under-eye", v.under_eye),
-    part("sagging & volume", v.sagging_volume),
+    part("sagging & collagen", v.sagging_volume),
   ]
     .filter(Boolean)
     .join(", ");

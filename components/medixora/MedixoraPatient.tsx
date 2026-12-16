@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { MedixoraReportEditor } from "@/components/medixora/MedixoraReportEditor";
+import type { ReportEdits } from "@/src/lib/medixora/edits";
 import { AlertTriangle, ArrowLeft, FileText, QrCode, Trash2 } from "lucide-react";
 import { CLINIC } from "@/components/doctor/clinicUi";
 import { MedixoraReportView } from "@/components/medixora/MedixoraReportView";
@@ -34,9 +36,13 @@ export function MedixoraPatient({ patientId }: { patientId: string }) {
   const [link, setLink] = useState("");
   const [preview, setPreview] = useState<Preview | null>(null);
   const [checked, setChecked] = useState(false);
-  const [busy, setBusy] = useState<"" | "reading" | "saving">("");
+  const [busy, setBusy] = useState<"" | "reading" | "writing" | "saving">("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+
+  const [edits, setEdits] = useState<ReportEdits | null>(null);
+  // A different report, or none, starts with nothing edited.
+  useEffect(() => setEdits(null), [preview?.link]);
 
   const load = useCallback(async () => {
     const res = await fetch(`/api/medixora/patients/${patientId}`, { cache: "no-store" });
@@ -79,12 +85,26 @@ export function MedixoraPatient({ patientId }: { patientId: string }) {
     }
   }
 
+  async function prepare() {
+    if (!preview) return;
+    setError("");
+    setBusy("writing");
+    try {
+      const data = await post<{ edits: ReportEdits }>("/api/medixora/draft", { patientId, link: preview.link });
+      setEdits(data.edits);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not write the report.");
+    } finally {
+      setBusy("");
+    }
+  }
+
   async function save() {
     if (!preview) return;
     setError("");
     setBusy("saving");
     try {
-      const data = await post<{ alreadySaved: boolean; withoutText?: boolean }>("/api/medixora/save", { patientId, link: preview.link });
+      const data = await post<{ alreadySaved: boolean; withoutText?: boolean }>("/api/medixora/save", { patientId, link: preview.link, edits });
       setPreview(null);
       setNotice(
         data.alreadySaved
@@ -209,15 +229,22 @@ export function MedixoraPatient({ patientId }: { patientId: string }) {
                 </div>
               ) : null}
               <div className="flex flex-wrap gap-2">
-                <button type="button" onClick={() => void save()} disabled={busy !== "" || (needsCheck && !checked)} className={BUTTON}>
-                  {busy === "saving" ? "Creating the report, up to a minute…" : `Save to ${patient.name}`}
-                </button>
+                {edits ? (
+                  <button type="button" onClick={() => void save()} disabled={busy !== "" || (needsCheck && !checked)} className={BUTTON}>
+                    {busy === "saving" ? "Sending…" : `Send to ${patient.name}`}
+                  </button>
+                ) : (
+                  <button type="button" onClick={() => void prepare()} disabled={busy !== ""} className={BUTTON}>
+                    {busy === "writing" ? "Writing the report, up to a minute…" : "Write and check the report"}
+                  </button>
+                )}
                 <button type="button" onClick={() => setPreview(null)} disabled={busy !== ""} className="rounded-xl px-4 py-3 text-sm font-semibold text-[#5B66A1]">
                   Cancel
                 </button>
               </div>
             </div>
           )}
+          {edits ? <MedixoraReportEditor edits={edits} onChange={setEdits} /> : null}
           <MedixoraReportView patientName={patient.name} report={preview.report} />
         </div>
       ) : null}

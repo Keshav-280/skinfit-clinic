@@ -27,6 +27,8 @@ export type KaiReportContent = {
   radarLabels: string[];
   radarValues: number[];
   insight: string;
+  /** "At a glance" lines for page one, when the caller supplies them. */
+  glance?: Array<{ label: string; text: string }>;
 };
 
 /**

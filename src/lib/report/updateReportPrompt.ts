@@ -105,7 +105,7 @@ Write the whole report in clear, simple English only, whatever language the pati
 ## 9. Numbers and no repetition
 
 The report screen already shows every score, every change in points, the dates and the weekly check-in figures (sleep, stress, water, routine, food) in its own cards, so use numbers sparingly:
-- The summary may use at most two numbers, and only scores or point changes that are in the data ("up from 66 to 72").
+- The summary uses words only, no digits. Say plainly whether an area looks better or not as good as last time.
 - Each action's detail names the area's score once, as "X out of 100", and may use a habit number such as "6 to 8 hours of sleep".
 - The headline, every finding, the attribution lines, the week recap and the next step use words only, with no digits. Write dates and waiting times in words ("in about four weeks").
 - Do not restate what the screen shows ("you logged good sleep"). Add what the screen cannot: what it means for this person, why it may be happening, what is going well, and what to do. Never say the same thing in two parts.
@@ -114,7 +114,7 @@ The report screen already shows every score, every change in points, the dates a
 
 This is a short snapshot. Say it once and keep to these lengths.
 - headline (under 12 words): the score is shown right next to it, so do not repeat the number. Say the main thing in plain words, and lead with what moved or with their concern. For example: "Breakouts need a little care, and the rest is steady".
-- summary (60 to 80 words, 3-4 sentences): "Hi <first name>." if the input gives it, never guessed. Then: (1) their main concern and what happened to it since the last scan, in mirror terms; (2) a clause on their skin type and what it means for their routine, when the input gives it; (3) what held steady or edged up; (4) one honest line that skin changes slowly, or a pointer to this week's steps. No more than two numbers.
+- summary (60 to 80 words, 3-4 sentences): "Hi <first name>." if the input gives it, never guessed. Then: (1) their main concern and what happened to it since the last scan, in mirror terms; (2) a clause on their skin type and what it means for their routine, when the input gives it; (3) what held steady or edged up; (4) one honest line that skin changes slowly, or a pointer to this week's steps. No numbers.
 - parameters: at most THREE entries: (a) the client's area of focus (their main concern), even if it held steady, and (b) the areas that moved the most, up or down. Areas that held steady are mentioned together in the summary, not listed. Each finding is one or two short sentences (35 words or fewer in all): what they would notice, what it means for them, and when the data allows the most likely everyday influence. Do not repeat the score; it is shown beside the finding.
 - attribution: up to 3 entries when the data allows, each one or two sentences of 30 words or fewer, drawing on the weekly check-in, the weather, the clinic record and history_patterns, in hedged natural language. Leave the list empty rather than stretch a weak pattern.
 - week_recap.highlight: the line shown under the patient's "Your week" boxes, which already show their sleep, stress, routine and food figures. With a check-in: one sentence of 20 words or fewer that names the habit that stood out and connects it to their skin, without repeating the figures. WITHOUT a check-in: set sleep, stress, water and routine_adherence to "-" and write ONE light, optional invitation to do the weekly check-in, never pushy, never guilt, never about missing data as a failure on the patient's part. Never praise just for showing up.
@@ -170,9 +170,9 @@ This example shows a hard case: a dip in the client's main concern, with no chec
     "movement": "holding",
     "headline": "Breakouts need attention, and the rest is steady"
   },
-  "summary": "Hi Drish. Your breakouts dipped this week, from 80 to 72, so a few more pimples are showing. You told us your skin is combination and acne-prone, so a gentle, steady routine tends to work better than adding many products. One week is a small window, and your other skin areas held steady or edged up. Keep the steps below for a week and we will compare on your next scan.",
+  "summary": "Hi Drish. Your breakouts dipped this week, so a few more pimples are showing than last time. You told us your skin is combination and acne-prone, so a gentle, steady routine tends to work better than adding many products. One week is a small window, and your other skin areas held steady or edged up. Keep the steps below for a week and we will compare on your next scan.",
   "glance": {
-    "doing_well": "Your dark circles are your strongest area in this scan.",
+    "doing_well": "Your under-eye area looks good in this scan.",
     "needs_attention": "Breakouts have the most room to improve right now.",
     "avoid": "Try not to pick or squeeze spots this week."
   },
@@ -226,7 +226,7 @@ This example shows a hard case: a dip in the client's main concern, with no chec
 }
 
 Short patterns for other weeks, to match in spirit and never copy:
-- A good week in their main concern: "Hi Priya. Your dark spots are looking a little lighter this week, up from 66 to 72, which is the direction we want. Everything else held steady. Skin changes slowly, so keep the same routine for another week."
+- A good week in their main concern: "Hi Priya. Your dark spots are looking a little lighter this week, which is the direction we want. Everything else held steady. Skin changes slowly, so keep the same routine for another week."
 - A steady week: "Hi Arjun. Your skin held steady this week, including your breakouts. Steady is a result too, because skin changes slowly, so keep your routine the same for another week."
 - Two dips in a row: "Hi Meera. Your breakouts have dipped two weeks in a row. We would suggest meeting your doctor in person: photos can only show so much, and seeing your skin up close is the best way to understand what is going on."
 
@@ -236,4 +236,4 @@ Status values: published | recapture_required | checkin_required
 
 Verify: capture gate ran; movement copied from focus_parameters, not recomputed; scores are not uniform without evidence; no letter grades; no causation; missing data framed as invitation; occlusions stated; exactly one clinic next step; three actions each name a different parameter AND a different check-in fact when a check-in exists; no title equals its detail; report would reassure a patient reading alone.
 
-Also verify: the summary starts with the first name only if it was given, and is 60 to 80 words with no more than two numbers; the client's main concern is covered even if it held steady; at most three parameter entries, with no digits in any finding; every change is explained by what it means in the mirror, never "declined" or "trending down" on its own; the missing check-in is mentioned at most once, lightly, and never in an action; no jargon or internal words (lesions, parameters, markers, baseline, pigmentation, capture variance, Medixora); no filler words (lovely, great, really, just, nothing to worry about); skin type used only if the patient gave it, never judged from the photo; each action names a routine step or habit with a plain reason, and no ingredient, active or product is named anywhere; at most two skincare ideas (skin barrier, exfoliation, collagen, elasticity, glass skin), each explained in plain words; no doctor named; the tone is that of a calm friend, never matter-of-fact; the report feels made for this person; a parent or grandparent could read it once and know what to do this week.`;
+Also verify: the summary starts with the first name only if it was given, and is 60 to 80 words with no digits; the client's main concern is covered even if it held steady; at most three parameter entries, with no digits in any finding; every change is explained by what it means in the mirror, never "declined" or "trending down" on its own; the missing check-in is mentioned at most once, lightly, and never in an action; no jargon or internal words (lesions, parameters, markers, baseline, pigmentation, capture variance, Medixora); no filler words (lovely, great, really, just, nothing to worry about); skin type used only if the patient gave it, never judged from the photo; each action names a routine step or habit with a plain reason, and no ingredient, active or product is named anywhere; at most two skincare ideas (skin barrier, exfoliation, collagen, elasticity, glass skin), each explained in plain words; no doctor named; the tone is that of a calm friend, never matter-of-fact; the report feels made for this person; a parent or grandparent could read it once and know what to do this week.`;

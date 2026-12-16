@@ -155,7 +155,7 @@ export function OrbitReport({ data }: { data: ConceptReportData }) {
           href="/dashboard?book=1"
           className="mt-6 block rounded-full bg-[#1E1B31] py-3.5 text-center text-[14px] font-semibold text-white shadow-[0_16px_32px_-12px_rgba(30, 27, 49,0.55)]"
         >
-          Book a Medixora scan
+          Book an in-clinic skin analysis
         </Link>
         <Link
           href="/dashboard/chat?assistant=doctor"

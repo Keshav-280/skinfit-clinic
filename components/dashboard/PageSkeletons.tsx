@@ -166,7 +166,7 @@ export function MaintainPageSkeleton({ className = "" }: { className?: string })
 const REPORT_SKELETON_PARAMS = [
   "Acne",
   "Scars",
-  "Volume",
+  "Collagen",
   "Wrinkles",
   "Under eye",
   "Pigment",

@@ -71,7 +71,7 @@ const CONCERN_META: Array<{
   },
   {
     id: "sagging_volume",
-    label: "Sagging & Volume",
+    label: "Sagging & Collagen",
     paramKeys: ["sagging_volume"],
   },
 ];

@@ -49,6 +49,7 @@ import {
 } from "../../../../../src/lib/report/generateReportContent";
 import { scheduleReportGeneration } from "../../../../../src/lib/report/reportGenerationQueue";
 import { buildGlance } from "../../../../../src/lib/report/reportGlance";
+import { skinTypeCode } from "../../../../../src/lib/report/priorities";
 import { readZoomMarks } from "../../../../../src/lib/report/markZoom";
 import { readKaiReportSnapshot } from "../../../../../src/lib/report/kaiReportSnapshot";
 import {
@@ -346,6 +347,7 @@ export default async function KaiScanReportPage({
       <ClinicReviewNote scores={row.scores} />
       <InitialKaiScanReport
         aiPending={!llm}
+        skinType={skinTypeCode(paramRows.find((r) => r.key === "acne_scars")?.score100, user.age)}
         scanId={row.id}
         grade={grade}
         headline={headline}
@@ -353,7 +355,7 @@ export default async function KaiScanReportPage({
         position={position}
         subtitle={`${markerCount} marker${markerCount === 1 ? "" : "s"} mapped`}
         synthesis={synthesis}
-        glance={buildGlance({ llm, scores: row.scores })}
+        glance={buildGlance({ llm, scores: row.scores, concern: user.primaryConcern, age: user.age })}
         baselineBody={`${markerCount} marker${markerCount === 1 ? "" : "s"} ${markerCount === 1 ? "is" : "are"} now fixed against this capture. Next week’s scan measures the same points. Stability in week one is a good result - it means your starting point held.`}
         actions={actions}
         parameters={parameters}
@@ -532,6 +534,7 @@ export default async function KaiScanReportPage({
     <>
     <ClinicReviewNote scores={row.scores} />
     <UpdateKaiScanReport
+      skinType={skinTypeCode(paramRows.find((r) => r.key === "acne_scars")?.score100, user.age)}
       scanId={row.id}
       grade={score100}
       headline={headline}
@@ -572,7 +575,7 @@ export default async function KaiScanReportPage({
         texture: metrics.texture,
       })}
       parameters={paramRows.map((r) => ({ ...r, finding: aiFindings.get(r.key) ?? "" }))}
-      glance={buildGlance({ llm, scores: row.scores })}
+      glance={buildGlance({ llm, scores: row.scores, concern: user.primaryConcern, age: user.age })}
       movementGroups={movementGroups}
       attributionCards={attributionCards}
       weekRecap={weekRecap}

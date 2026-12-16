@@ -975,6 +975,41 @@ async function drawContactFooter(
   doc.text("Book your consult", x + pad, ctaBaseline);
 }
 
+type Glance = NonNullable<KaiReportContent["glance"]>;
+const GLANCE_LABEL_W = 38;
+
+/** Lays the lines out at a size; returns the height and, when `draw`, draws the card. */
+function glanceCard(doc: jsPDF, glance: Glance, x: number, y: number, w: number, size: number, draw: boolean): number {
+  const lineH = ptToMm(size * 1.3);
+  const textW = w - CARD_PAD * 2 - GLANCE_LABEL_W;
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(size);
+  const rows = glance.map((g) => ({
+    label: g.label,
+    lines: g.text.split("\n").flatMap((part) => wrap(doc, part, textW)),
+  }));
+  const top = ptToMm(26);
+  const height = top + rows.reduce((sum, r) => sum + r.lines.length * lineH + ptToMm(5), 0) + ptToMm(3);
+  if (!draw) return height;
+  roundedCard(doc, x, y, w, height);
+  sectionLabel(doc, "at a glance", x + CARD_PAD, y + ptToMm(16));
+  let ty = y + top;
+  for (const row of rows) {
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(size);
+    doc.setTextColor(...KAI.navy);
+    doc.text(row.label, x + CARD_PAD, ty);
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(...KAI.ink);
+    for (const line of row.lines) {
+      doc.text(line, x + CARD_PAD + GLANCE_LABEL_W, ty);
+      ty += lineH;
+    }
+    ty += ptToMm(5);
+  }
+  return height;
+}
+
 export async function generateKaiReportPdf(
   data: SdetectReportData,
   content: KaiReportContent,
@@ -1013,6 +1048,15 @@ export async function generateKaiReportPdf(
   y += row3H + GAP_SECTION;
 
   const footerY = pageH - MARGIN - requiredFooterH;
+  // The largest readable size that fits above the contact details; otherwise it gets its own page.
+  const glanceSize = content.glance?.length
+    ? [9, 8.5, 8, 7.5].find((s) => glanceCard(doc, content.glance!, MARGIN, y, contentW, s, false) <= footerY - GAP_AFTER_INSIGHT - y)
+    : undefined;
+  if (content.glance?.length && glanceSize) {
+    y += glanceCard(doc, content.glance, MARGIN, y, contentW, glanceSize, true) + GAP_SECTION;
+  }
+  // With the glance card on the page, the closing note is kept only if it still fits.
+  const insightFits = !content.glance?.length || footerY - GAP_AFTER_INSIGHT - y >= MIN_INSIGHT_H;
   const insightAvailable = Math.max(MIN_INSIGHT_H, footerY - GAP_AFTER_INSIGHT - y);
   const { layout: insightLayout, text: fittedInsight } = resolveInsightLayout(
     doc,
@@ -1022,11 +1066,17 @@ export async function generateKaiReportPdf(
   );
   const insightH = measureInsightHeight(doc, fittedInsight, contentW, insightLayout);
 
-  if (fittedInsight) {
+  if (fittedInsight && insightFits && (!content.glance?.length || y + insightH <= footerY)) {
     drawInsightBox(doc, fittedInsight, MARGIN, y, contentW, insightH, insightLayout);
   }
 
   await drawContactFooter(doc, MARGIN, footerY, contentW, requiredFooterH);
+  if (content.glance?.length && !glanceSize) {
+    doc.addPage();
+    doc.setFillColor(...KAI.cream);
+    doc.rect(0, 0, pageW, pageH, "F");
+    glanceCard(doc, content.glance, MARGIN, MARGIN, contentW, 10, true);
+  }
   options.appendix?.(doc);
 
   return Buffer.from(doc.output("arraybuffer"));

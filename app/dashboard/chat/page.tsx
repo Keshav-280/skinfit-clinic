@@ -17,6 +17,7 @@ import {
   Headset,
   type LucideIcon,
 } from "lucide-react";
+import { withoutDeviceName } from "@/src/lib/clinicDeviceReportKind";
 import {
   CLINIC_SUPPORT_INBOX_EVENT,
   CLINIC_SUPPORT_INBOX_REFRESH_EVENT,
@@ -223,7 +224,7 @@ export default function ChatPage() {
   const messagesScrollRef = useRef<HTMLDivElement>(null);
 
   function messageDisplayText(msg: ChatMsg): string {
-    return msg.text;
+    return msg.sender === "patient" ? msg.text : withoutDeviceName(msg.text);
   }
 
   const scrollMessagesToBottom = useCallback(() => {
@@ -428,7 +429,7 @@ export default function ChatPage() {
           const last = plainMessages[plainMessages.length - 1];
           next.ai = last
             ? {
-                snippet: truncate(last.text, 46),
+                snippet: truncate(withoutDeviceName(last.text), 46),
                 time: formatTimeLabel(last.createdAt),
               }
             : { snippet: "", time: "" };
@@ -443,7 +444,7 @@ export default function ChatPage() {
           const last = plainMessages[plainMessages.length - 1];
           next.support = last
             ? {
-                snippet: truncate(last.text, 46),
+                snippet: truncate(withoutDeviceName(last.text), 46),
                 time: formatTimeLabel(last.createdAt),
               }
             : { snippet: "", time: "" };
@@ -462,7 +463,7 @@ export default function ChatPage() {
             const last = plainMessages[plainMessages.length - 1];
             next[key] = last
               ? {
-                  snippet: truncate(last.text, 46),
+                  snippet: truncate(withoutDeviceName(last.text), 46),
                   time: formatTimeLabel(last.createdAt),
                 }
               : { snippet: "", time: "" };

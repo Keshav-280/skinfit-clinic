@@ -1472,6 +1472,116 @@
       ]
     },
     {
+      "id": "WRINKLES-UNDER-35",
+      "title": "Under 35: the review tool tells staff to give a good wrinkle score, and the first look never puts wrinkles to the patient as a problem (only as a strength)",
+      "source": "Founder, 17 December 2026: nobody under 35 will take a treatment for wrinkles",
+      "checks": [
+        { "type": "present", "file": "public/skin-review-tool.html", "pattern": "give a good wrinkle score" },
+        { "type": "present", "file": "src/lib/scanReview/firstLookRules.ts", "pattern": "WRINKLE_CONCERN_AGE = 35" },
+        { "type": "present", "file": "src/lib/scanReview/firstLook.ts", "pattern": "underWrinkleAge" },
+        { "type": "manual", "how": "After deploy: open a waiting scan of a patient under 35 in /skin-review and see the note in the Wrinkles card; open one of a patient 35 or older and see no note. Read the under-35 patient's first look: no wrinkle or fine line mention except as a strength." }
+      ]
+    },
+    {
+      "id": "NO-DEVICE-NAME-FOR-PATIENTS",
+      "title": "Patients never see the word Medixora: buttons, report titles, messages, emails, file names and new PDFs say skin analysis",
+      "source": "Founder, 17 December 2026: remove the word Medixora from everywhere the user sees",
+      "checks": [
+        { "type": "present", "file": "src/lib/clinicDeviceReportKind.ts", "pattern": "export function withoutDeviceName" },
+        { "type": "present", "file": "app/dashboard/chat/page.tsx", "pattern": "withoutDeviceName" },
+        { "type": "present", "file": "app/api/patient/history/route.ts", "pattern": "withoutDeviceName" },
+        { "type": "manual", "how": "After deploy, log in as a patient who has an in-clinic report: History, the report title and download name, Clinic Support chat and the first scan report show no Medixora." }
+      ]
+    },
+    {
+      "id": "MEDIXORA-LINK-CHANGES",
+      "title": "Staff can read the December 2026 Medixora link (ff-emerge), and a link from a moved viewer is still accepted when the maker's own data server returns a real report for it",
+      "source": "Founder, 17 December 2026: Medixora changed the report link",
+      "checks": [
+        { "type": "present", "file": "src/lib/medixora/report.ts", "pattern": "ff-emerge.sdetect.vip" },
+        { "type": "present", "file": "src/lib/medixora/report.ts", "pattern": "export function fromViewerData" },
+        { "type": "present", "file": "src/lib/medixora/fetch.ts", "pattern": "KNOWN_API_BASES" },
+        { "type": "manual", "how": "After deploy: on /medixora-reports pick a patient, scan the QR on the machine (or paste its link), check the three photos and scores match the machine, then save and open the PDF." }
+      ]
+    },
+    {
+      "id": "EARLY-PIGMENTATION-UNDER-30",
+      "title": "Under 30 with mild pigmentation: the first look says it is at a starting stage, very treatable now, a good time for a treatment, and may increase if left",
+      "source": "Founder, 17 December 2026: at-a-glance wording",
+      "checks": [
+        { "type": "present", "file": "src/lib/scanReview/firstLookRules.ts", "pattern": "very treatable right now" },
+        { "type": "present", "file": "src/lib/scanReview/firstLook.ts", "pattern": "withFixedWording" },
+        { "type": "manual", "how": "After deploy: scan with a test account aged under 30 that has a few dark spots, and read Areas to Improve in the first look." }
+      ]
+    },
+    {
+      "id": "PLAIN-GOOD-OR-BAD",
+      "title": "Report words make good or bad obvious: no strong/strongest/weak, never two scores side by side, the heading is What Looks Good",
+      "source": "Founder, 17 December 2026: a doctor read strongest as worst and 75 to 72 as a count of pimples",
+      "checks": [
+        { "type": "present", "file": "src/lib/reportCopyGuard.ts", "pattern": "two scores side by side" },
+        { "type": "present", "file": "src/lib/scanReview/firstLookRules.ts", "pattern": "UNCLEAR_WORDS" },
+        { "type": "present", "file": "src/lib/report/reportGlance.ts", "pattern": "What Looks Good" },
+        { "type": "manual", "how": "After deploy: read a new first look and a new update report; every line is clearly good or needs care, and no two scores stand side by side in a sentence." }
+      ]
+    },
+    {
+      "id": "YOUNG-UNDER-EYE",
+      "title": "Under 30 with a poor under-eye reading: the first look says it is stable for now but can look more hollow with age",
+      "source": "Founder, 17 December 2026: at-a-glance wording",
+      "checks": [
+        { "type": "present", "file": "src/lib/scanReview/firstLookRules.ts", "pattern": "lose some fat there" },
+        { "type": "present", "file": "src/lib/scanReview/firstLook.ts", "pattern": "hasYoungUnderEyeConcern" }
+      ]
+    },
+    {
+      "id": "CLEAR-PHRASES-AND-WEEKLY-GOALS",
+      "title": "At a glance says area of strength / concerns are minimal, and biggest opportunity / key area to focus; Weekly Skin Goals has 3 to 4 personal lines, with a cleanser, toner, moisturiser, sunscreen routine and reasons if none can be written",
+      "source": "Founder, 17 December 2026: at-a-glance wording",
+      "checks": [
+        { "type": "present", "file": "src/lib/scanReview/firstLookRules.ts", "pattern": "biggest opportunity" },
+        { "type": "present", "file": "src/lib/scanReview/firstLookRules.ts", "pattern": "ROUTINE_FALLBACK" },
+        { "type": "present", "file": "src/lib/scanReview/firstLook.ts", "pattern": "SKIN_KNOWLEDGE" },
+        { "type": "present", "file": "components/report/ReportSummaryCard.tsx", "pattern": "whitespace-pre-line" },
+        { "type": "manual", "how": "After deploy: a new first look shows 3 or 4 weekly goal lines that fit that patient's weak areas, and the two clear phrases." }
+      ]
+    },
+    {
+      "id": "SCALE-CAUTIONS-AND-SEPARATE-COMPARE",
+      "title": "Reports say 100 is the best and 1 the lowest; Skin Care Cautions follows the main concern from a fixed list; phone scans and Medixora scans are only ever compared with their own kind",
+      "source": "Founder, 17 December 2026",
+      "checks": [
+        { "type": "present", "file": "components/report/UpdateKaiScanReport.tsx", "pattern": "100 is the best and 1 is the lowest" },
+        { "type": "present", "file": "src/lib/report/skinCautions.ts", "pattern": "export function majorConcern" },
+        { "type": "present", "file": "src/lib/scanReview/firstLook.ts", "pattern": "withCaution" },
+        { "type": "present", "file": "src/lib/medixora/store.ts", "pattern": "front_photo_path" },
+        { "type": "manual", "how": "After deploy: save two Medixora scans from different days for a test patient; the second PDF ends with a Then and now page of the two machine photos. A phone report's slider still shows only phone photos." }
+      ]
+    },
+    {
+      "id": "PRIORITIES-WEB-GRAPH-SKIN-TYPE",
+      "title": "Three priorities (scores decide when clearly worst, otherwise the questionnaire), a web graph of the six scores, the four-letter skin type, and collagen instead of volume",
+      "source": "Founder, 17 December 2026",
+      "checks": [
+        { "type": "present", "file": "src/lib/report/priorities.ts", "pattern": "export function pickPriorities" },
+        { "type": "present", "file": "components/report/SkinProfileCards.tsx", "pattern": "SkinRadarCard" },
+        { "type": "present", "file": "components/report/UpdateKaiScanReport.tsx", "pattern": "SkinTypeCard" },
+        { "type": "present", "file": "src/lib/kaiReportMapping.ts", "pattern": "Sagging & collagen" },
+        { "type": "manual", "how": "After deploy: open a reviewed report on a phone: skin type, web graph with six labelled scores that are not cut off, Your Priorities with three lines, and the same in the PDF." }
+      ]
+    },
+    {
+      "id": "MEDIXORA-GLANCE-AND-DOCTOR-EDITS",
+      "title": "The Medixora report has At a glance on page one, the doctor checks and edits its words before it is sent, and the review screen shows the patient's latest Medixora scores",
+      "source": "Founder, 17 December 2026",
+      "checks": [
+        { "type": "present", "file": "src/lib/sdetectReport/generateKaiReportPdf.ts", "pattern": "glanceCard" },
+        { "type": "present", "file": "components/medixora/MedixoraPatient.tsx", "pattern": "MedixoraReportEditor" },
+        { "type": "present", "file": "public/skin-review-tool.html", "pattern": "Medixora:" },
+        { "type": "manual", "how": "After deploy: on /medixora-reports scan a report, press Write and check the report, change the skin type and one line, send, and open the PDF: the changes are there and page one has At a glance without overlapping the contact details. Then open that patient's waiting phone scan in /skin-review and see the Medixora numbers." }
+      ]
+    },
+    {
       "id": "REMINDER-OPT-IN",
       "title": "Weekly reminders go only to patients who said yes in the popup or profile; Sunday 10 am IST; only pending items; says how to stop",
       "source": "25 Nov: 'keep Sunday 10 a.m.', 'don't send the mails to every user... a pop-up... only those users will get the reminders and emails'",

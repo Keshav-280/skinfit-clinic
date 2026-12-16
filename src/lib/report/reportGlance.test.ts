@@ -21,7 +21,7 @@ describe("report at a glance", () => {
   it("shows the opening of the summary, the AI lines and where staff marked", () => {
     const g = buildGlance({ llm, scores })!;
     expect(g.intro).toBe("Hi Asha. Your dark spots look a little lighter.");
-    expect(g.lines.map((l) => l.label)).toEqual(["Skin Strengths", "Areas to Improve", "Focus Areas", "Weekly Skin Goals", "Skin Care Cautions"]);
+    expect(g.lines.map((l) => l.label)).toEqual(["What Looks Good", "Areas to Improve", "Focus Areas", "Weekly Skin Goals", "Skin Care Cautions"]);
     // Only the area that needs attention is located.
     expect(whereLine(scores, llm.glance.needs_attention)).toBe("Breakouts: cheeks, chin and jaw.");
     expect(whereLine(scores, "Dark spots have the most room to improve.")).toBe("Dark spots: forehead.");

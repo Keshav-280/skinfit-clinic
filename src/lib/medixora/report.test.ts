@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  apiBaseFromViewerConfig,
+  fromViewerData,
   isAllowedPhotoUrl,
+  isMakerViewerHost,
+  looseReportLink,
   nameMatch,
   parseReportLink,
   readMedixoraData,
@@ -37,6 +41,53 @@ describe("Medixora links", () => {
     expect(isAllowedPhotoUrl(photo("2", "1", "a").Pic)).toBe(true);
     expect(isAllowedPhotoUrl("https://evil.s3.ap-southeast-1.amazonaws.com/a.jpg")).toBe(false);
     expect(isAllowedPhotoUrl("https://169.254.169.254/latest")).toBe(false);
+  });
+});
+
+describe("when Medixora moves its links", () => {
+  const moved = "https://ff-emerge.sdetect.vip/h5app/#/report?report_sn=123456789012345&token=abcdefgh12345678&group=report";
+
+  it("knows the December 2026 viewer", () => {
+    expect(parseReportLink(moved)?.apiBase).toBe("https://a3ff-api-emerge.bitmoji-zm.com");
+  });
+  it("still reads the number and key from an address it has never seen", () => {
+    expect(looseReportLink(moved.replace("ff-emerge.sdetect.vip", "new.example"))?.reportSn).toBe("123456789012345");
+    expect(looseReportLink("https://new.example/page")).toBeNull();
+  });
+  it("only asks the maker's own sites for their server, and only believes the maker's servers", () => {
+    expect(isMakerViewerHost("xx.sdetect.vip")).toBe(true);
+    expect(isMakerViewerHost("sdetect.vip.evil.example")).toBe(false);
+    expect(apiBaseFromViewerConfig("window.c = { server: 'https://a3xx-api.bitmoji-zm.com' }")).toBe("https://a3xx-api.bitmoji-zm.com");
+    expect(apiBaseFromViewerConfig("window.c = { server: 'https://evil.example' }")).toBeNull();
+    expect(apiBaseFromViewerConfig("server: 'https://x.bitmoji-zm.com.evil.example'")).toBeNull();
+  });
+  it("reads the new viewer's data the same way as the old", () => {
+    const report = readMedixoraData(
+      fromViewerData(
+        {
+          BaseURL: "https://sgp-img.sdetect.vip",
+          Urls: { "a/12.jpg": "a/12.jpg?s=1" },
+          Source: { Images: [{ LightId: 1, RegionId: 2, Pic: "a/12.jpg" }, { LightId: 1, RegionId: 1, Pic: "a/11.jpg" }] },
+          result: [
+            { Name: "Deep pigment", RegionId: 2, Score: 64 },
+            { Name: "Acne", RegionId: 2, Score: 42 },
+            { Name: "Acne", RegionId: 3, Score: 43 },
+          ],
+        },
+        {
+          OverAll: { score: 65, create_time: "2026-12-07 19:55:08", skin_16x: { level_name: "DRPW" } },
+          Customer: { name: "A***", sex: "\u7537", age: 32, count: 1, phone: "9999999999" },
+        }
+      )
+    );
+    expect(report.photoUrls.front).toBe("https://sgp-img.sdetect.vip/a/12.jpg?s=1");
+    expect(report.photoUrls.left).toBe("https://sgp-img.sdetect.vip/a/11.jpg");
+    expect(report.scores.map((s) => s.name)).toEqual(["Acne", "Deep Pigment"]);
+    expect(report.overallScore).toBe(65);
+    expect(report.customer.gender).toBe("Male");
+    expect(report.skinTypeCode).toBe("DRPW");
+    expect(JSON.stringify(report)).not.toContain("9999999999");
+    expect(reportProblem(report)).toBeNull();
   });
 });
 

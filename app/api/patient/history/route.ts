@@ -16,7 +16,7 @@ import { patientScanImagePath } from "@/src/lib/patientScanImagePath";
 import { isPatientClinicVisited } from "@/src/lib/patientClinicVisit";
 import { kaiScoreFromScanRow } from "@/src/lib/resolveScanDisplayScores";
 import { ensureClinicDeviceReportColumns } from "@/src/lib/clinicExternalReports";
-import { clinicDeviceReportLabel } from "@/src/lib/clinicDeviceReportKind";
+import { clinicDeviceReportLabel, withoutDeviceName } from "@/src/lib/clinicDeviceReportKind";
 export async function GET(request: Request) {
   const userId = await getSessionUserIdFromRequest(request);
   if (!userId) {
@@ -231,7 +231,7 @@ export async function GET(request: Request) {
         r.reportKind === "inbody" ? ("inbody" as const) : ("medixora" as const);
       return {
         id: r.id,
-        title: r.title?.trim() || clinicDeviceReportLabel(reportKind),
+        title: withoutDeviceName(r.title?.trim() || clinicDeviceReportLabel(reportKind)),
         reportKind,
         kind: "external_clinic_report" as const,
         status: r.status,

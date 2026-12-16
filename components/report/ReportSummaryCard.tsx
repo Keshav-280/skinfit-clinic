@@ -13,7 +13,7 @@ export function ReportSummaryCard({ glance }: { glance: ReportGlance }) {
         {glance.lines.map((line) => (
           <div key={line.label} className="py-2">
             <dt className="text-[11px] font-semibold text-[#8B93A4]">{line.label}</dt>
-            <dd className="text-[13px] leading-snug text-[#1E2A4A]">{line.text}</dd>
+            <dd className="whitespace-pre-line text-[13px] leading-snug text-[#1E2A4A]">{line.text}</dd>
           </div>
         ))}
       </dl>

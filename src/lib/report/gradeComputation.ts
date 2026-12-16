@@ -89,15 +89,15 @@ export function subtitleFromGrades(
   const prev = /\/100$/.test(previous) ? previous : `${previous}/100`;
   const when = previousScanWhen(daysSince);
   if (kind === "improved") {
-    return `Up from ${prev} ${when}`;
+    return `Better than ${when}. Your score was ${prev}.`;
   }
   if (kind === "declined") {
-    return `Down from ${prev} ${when}`;
+    return `Not as good as ${when}. Your score was ${prev}.`;
   }
   if (current === previous) {
-    return `Holding at ${cur}`;
+    return `About the same. Your score is ${cur}.`;
   }
-  return `From ${prev} ${when}`;
+  return `About the same as ${when}. Your score was ${prev}.`;
 }
 
 /** Minimum days since first scan before movement can be claimed. */
@@ -126,7 +126,7 @@ export const TRACKING_RATIONALE: Record<string, string> = {
   fine_lines:
     "Collagen-scale change needs about twelve weeks before movement reports.",
   sagging_volume:
-    "Structural volume change needs about twelve weeks before movement reports.",
+    "Structural collagen change needs about twelve weeks before movement reports.",
   skin_quality: "Quality shifts are tracked on a two-week cycle.",
 };
 

@@ -12,7 +12,7 @@ import {
   previousFrontPhoto,
   scheduleFirstLook,
 } from "@/src/lib/scanReview/firstLook";
-import { firstLookGlance } from "@/src/lib/scanReview/firstLookRules";
+import { firstLookGlance, routineFallbackGlance } from "@/src/lib/scanReview/firstLookRules";
 import { posePhotos } from "@/src/lib/scanReview/review";
 import { REVIEW_HOURS } from "@/src/lib/staffReview/model";
 import { FirstLookLockedSections } from "@/components/report/FirstLookLockedSections";
@@ -41,9 +41,11 @@ export default async function FirstLookPage() {
     redirect(latest ? `/dashboard/scans/${latest.id}/report` : "/dashboard");
   }
 
-  const glance = firstLookGlance(review.firstLook);
-  if (!glance) void scheduleFirstLook(userId, review);
-  const building = !glance && firstLookIsBuilding(review.id);
+  const written = firstLookGlance(review.firstLook);
+  if (!written) void scheduleFirstLook(userId, review);
+  const building = !written && firstLookIsBuilding(review.id);
+  // Nothing personal could be written: show the basic routine rather than nothing.
+  const glance = written ?? (building ? null : routineFallbackGlance());
 
   const hasFront = review.pending ? posePhotos(review.pending).front != null : false;
   const previous = hasFront ? await previousFrontPhoto(userId, review.capturedAt) : null;
@@ -87,9 +89,7 @@ export default async function FirstLookPage() {
         <section className="rounded-[24px] bg-white/80 px-3.5 py-4 shadow-[0_16px_44px_-22px_rgba(30,27,49,0.42)]">
           <p className="text-[13px] font-semibold text-[#1E1B31]">At a glance</p>
           <p className="mt-1 text-[13px] leading-snug text-[#6B7280]">
-            {building
-              ? "kAI is writing your summary. This page updates by itself."
-              : "Your summary will be here with your full report."}
+            kAI is writing your summary. This page updates by itself.
           </p>
         </section>
       )}

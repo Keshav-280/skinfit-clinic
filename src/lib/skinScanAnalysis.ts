@@ -28,7 +28,7 @@ export type SkinAnalysisResults = {
 
 export const DEFAULT_SKIN_PARAMS = [
   { label: "Active Acne", value: 72 },
-  { label: "Sagging & Volume", value: 70 },
+  { label: "Sagging & Collagen", value: 70 },
   { label: "Wrinkles", value: 68 },
   { label: "Acne Scar", value: 66 },
   { label: "Under Eye", value: 69 },
@@ -91,7 +91,7 @@ export function analysisResultsToParams(
       value: clamp100(params.active_acne ?? fallback(0)),
     },
     {
-      label: "Sagging & Volume",
+      label: "Sagging & Collagen",
       value: clamp100(params.sagging_volume ?? fallback(1)),
     },
     {

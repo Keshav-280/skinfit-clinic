@@ -140,8 +140,8 @@ export const REPORT_PARAMETER_META: Array<{
   },
   {
     key: "sagging_volume",
-    name: "Sagging & volume",
-    shortName: "Volume",
+    name: "Sagging & collagen",
+    shortName: "Collagen",
     mfsKey: "sagging_volume",
   },
   {
@@ -285,7 +285,7 @@ export function scoreFinding(
   if (score100 === prevScore100) {
     return `${name} held at ${score100}/100.`;
   }
-  return `${name} moved from ${prevScore100}/100 to ${score100}/100.`;
+  return `${name} looks ${score100 > prevScore100 ? "better" : "not as good"}: the score is ${score100}/100, it was ${prevScore100}/100.`;
 }
 
 /**

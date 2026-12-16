@@ -22,6 +22,7 @@
   .dot { width: 9px; height: 9px; border-radius: 50%; background: #444b59; flex: none; }
   .dot.part { background: #f5a524; } .dot.done { background: #30a46c; }
   #stage { position: relative; min-width: 0; overflow: hidden; }
+  .agenote { margin: 6px 0; padding: 6px 9px; border-radius: 8px; border: 1px solid #c9973a; background: #3a2e14; color: #ffd98a; font-size: 12px; line-height: 1.35; }
   #cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: crosshair; touch-action: none; }
   #top { position: absolute; left: 10px; top: 10px; right: 10px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; pointer-events: none; }
   #top > * { pointer-events: auto; }
@@ -116,7 +117,6 @@
     <div class="help">
       The AI score is only a reference. Confirm it or change it: all six must be confirmed before you can submit.<br>
       <b>Under-eye:</b> if you leave it unmarked, the AI marks it on the front photo when you send. Mark it yourself to replace the AI.<br>
-      <b>Under-eye:</b> if you leave it unmarked, the AI marks it on the front photo when you send. Mark it yourself to replace the AI.<br>
       <b>Choose an area:</b> <kbd>Q</kbd> <kbd>W</kbd> <kbd>E</kbd> <kbd>R</kbd> <kbd>T</kbd> <kbd>Y</kbd> or click its card.<br>
       <b>Shape:</b> <kbd>1</kbd> circle &middot; <kbd>2</kbd> line &middot; <kbd>3</kbd> free curve &middot; <kbd>4</kbd> or <kbd>X</kbd> eraser.<br>
       <b>Circle:</b> click for a standard size, or press and drag. <b>Line:</b> click start and end, or drag.<br>
@@ -133,8 +133,16 @@ const PARAMS = [
   { key: "pigmentation",   label: "Pigmentation",     tool: "circle", color: "#b07cff", hot: "e", r0: 30 },
   { key: "under_eye",      label: "Under-eye",        tool: "circle", color: "#5b8cff", hot: "r", r0: 60 },
   { key: "wrinkles",       label: "Wrinkles",         tool: "line",   color: "#25d0b4", hot: "t", r0: 24 },
-  { key: "sagging_volume", label: "Sagging & volume", tool: "line",   color: "#4ad57f", hot: "y", r0: 24 },
+  { key: "sagging_volume", label: "Sagging & collagen", tool: "line",   color: "#4ad57f", hot: "y", r0: 24 },
 ];
+// Patients below this age do not take wrinkle treatment, so wrinkles are not to be scored as a concern.
+const WRINKLE_AGE = 35;
+const wrinkleAgeNote = (key) => {
+  const age = Number(data.age);
+  return key === "wrinkles" && age > 0 && age < WRINKLE_AGE
+    ? `<div class="agenote">Age ${age}, under ${WRINKLE_AGE}: give a good wrinkle score, even if some lines are visible.</div>`
+    : "";
+};
 const TOOL_ICON = {
   circle: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/></svg>',
   line: '<svg viewBox="0 0 24 24"><path d="M4 20 20 4"/></svg>',
@@ -517,15 +525,16 @@ function renderCards() {
   PARAMS.forEach((p) => {
     const key = scoreKey(p.key);
     const n = ann.shapes.filter((s) => s.param === p.key).length, v = ann.scores[key];
-    const ai = data.aiScores[key], prev = data.previous?.scores?.[key];
+    const ai = data.aiScores[key], prev = data.previous?.scores?.[key], clinic = data.machine?.scores?.[key];
     const el = document.createElement("div");
     const mark = () => { el.classList.toggle("unscored", !ann.confirmed[key]); const b = el.querySelector(".confirm"); b.classList.toggle("on", !!ann.confirmed[key]); b.textContent = ann.confirmed[key] ? "Confirmed" : "Confirm"; updateSubmit(); };
     el.className = "card" + (p.key === activeKey ? " active" : "");
     const chips = ["circle", "line", "curve"].map((t) => `<button class="chip${toolFor[p.key] === t && !eraser ? " on" : ""}" data-t="${t}" title="${TOOL_LABEL[t]}">${TOOL_ICON[t]}${TOOL_LABEL[t]}</button>`).join("");
     el.innerHTML = `<div class="row"><span class="swatch" style="background:${p.color}"></span><span class="name">${p.label}</span><span class="meta">marks: ${n} &middot; <kbd>${p.hot.toUpperCase()}</kbd></span></div>
+      ${wrinkleAgeNote(p.key)}
       <div class="chips">${chips}</div>
       <div class="score"><input type="range" min="1" max="100" value="${Number.isFinite(v) ? v : 50}"><input type="number" min="1" max="100" placeholder="1-100" value="${Number.isFinite(v) ? v : ""}"></div>
-      <div class="ref"><span>AI: ${Number.isFinite(ai) ? ai : "-"}</span><span>Last sent: ${Number.isFinite(prev) ? prev : "-"}</span><button class="btn confirm">Confirm</button></div>`;
+      <div class="ref"><span>AI: ${Number.isFinite(ai) ? ai : "-"}</span><span>Last sent: ${Number.isFinite(prev) ? prev : "-"}</span>${data.machine ? `<span title="In-clinic machine, ${data.machine.scannedAt}">Medixora: ${Number.isFinite(clinic) ? clinic : "-"}</span>` : ""}<button class="btn confirm">Confirm</button></div>`;
     el.addEventListener("click", (e) => {
       if (e.target.closest(".confirm")) { if (locked || !Number.isFinite(ann.scores[key])) return; ann.confirmed[key] = !ann.confirmed[key]; mark(); scheduleSave(); return; }
       if (e.target.closest(".chip")) { activeKey = p.key; setTool(e.target.closest(".chip").dataset.t); return; }

@@ -18,6 +18,8 @@ import { FaceMapSection } from "./FaceMapSection";
 import type { ZoomMarks } from "@/src/lib/report/markZoom";
 import { ParameterTiles } from "./ParameterTiles";
 import { TakeawayCard } from "./TakeawayCard";
+import { SkinRadarCard, SkinTypeCard } from "./SkinProfileCards";
+import type { SkinTypeCode } from "@/src/lib/report/priorities";
 import { ReportSummaryCard } from "./ReportSummaryCard";
 import type { ReportGlance } from "@/src/lib/report/reportGlance";
 import { ActionItem } from "./ActionItem";
@@ -41,6 +43,7 @@ export type InitialKaiScanReportProps = {
   subtitle: string;
   synthesis: string;
   glance?: ReportGlance | null;
+  skinType?: SkinTypeCode | null;
   baselineBody: string;
   actions: ReportFocusAction[];
   parameters: KaiReportParamRow[];
@@ -69,6 +72,7 @@ export function InitialKaiScanReport({
   subtitle,
   synthesis,
   glance,
+  skinType,
   baselineBody,
   actions,
   parameters,
@@ -130,13 +134,13 @@ export function InitialKaiScanReport({
         href: "/dashboard/chat?assistant=support",
       }
     : {
-        label: "Book a Medixora scan",
+        label: "Book an in-clinic skin analysis",
         href: "/dashboard?book=1",
       };
 
   const secondary = isExistingPatient
     ? {
-        label: "Book a Medixora scan",
+        label: "Book an in-clinic skin analysis",
         href: "/dashboard?book=1",
       }
     : {
@@ -150,7 +154,7 @@ export function InitialKaiScanReport({
 
   const ctaBody = isExistingPatient
     ? "Your doctor can go through this with you."
-    : "A clinic Medixora pass measures what the phone can’t - hydration, bacteria, sensitivity.";
+    : "A clinic skin analysis measures what the phone can’t - hydration, bacteria, sensitivity.";
 
   const pdfData: KaiReportPdfData = {
     kind: "initial",
@@ -164,6 +168,7 @@ export function InitialKaiScanReport({
     position: { current: position },
     scanImages: scanImages.map((s) => ({ url: s.url, label: s.label })),
     glance,
+    skinType,
     parameters: pdfParamsFromRows(parameters),
     actions,
     actionsHeading: "Start with these",
@@ -221,6 +226,13 @@ export function InitialKaiScanReport({
             onWatchChip={selectConcern}
           />
         </div>
+
+        <p className="mx-auto w-fit rounded-full bg-white px-3 py-1.5 text-center text-[11px] font-medium text-[#5B6478] ring-1 ring-[#E4E6F0]">
+          Scores are out of 100. 100 is the best and 1 is the lowest.
+        </p>
+
+        {skinType ? <SkinTypeCard skinType={skinType} /> : null}
+        <SkinRadarCard parameters={parameters} />
 
         <div className="report-enter report-enter-d2">
           <ParameterTiles

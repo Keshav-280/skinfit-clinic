@@ -15,6 +15,7 @@ export type KaiPdfParam = {
 };
 
 export type KaiReportPdfData = {
+  skinType?: { code: string; words: string[] } | null;
   kind: "initial" | "update";
   title: string;
   headline: string;
@@ -583,6 +584,49 @@ function drawCard(d: Doc, text: string, size: number, color: RGB = C.ink, label?
   d.y += h + 4;
 }
 
+/** The scores as a web graph, matching the card on screen. */
+function drawRadar(d: Doc, params: KaiPdfParam[]) {
+  const n = params.length;
+  const radius = 30;
+  const cx = W / 2;
+  d.ensure(radius * 2 + 22);
+  const cy = d.y + radius + 9;
+  const at = (i: number, value: number) => {
+    const angle = -Math.PI / 2 + (i * 2 * Math.PI) / n;
+    const r = (radius * Math.max(0, Math.min(100, value))) / 100;
+    return [cx + r * Math.cos(angle), cy + r * Math.sin(angle)] as const;
+  };
+  const shape = (values: number[]) => {
+    values.forEach((value, i) => {
+      const [x1, y1] = at(i, value);
+      const [x2, y2] = at((i + 1) % n, values[(i + 1) % n]!);
+      d.pdf.line(x1, y1, x2, y2);
+    });
+  };
+  d.stroke(C.border);
+  d.pdf.setLineWidth(0.2);
+  for (const ringValue of [20, 40, 60, 80, 100]) shape(params.map(() => ringValue));
+  params.forEach((_, i) => {
+    const [x, y] = at(i, 100);
+    d.pdf.line(cx, cy, x, y);
+  });
+  const scores = params.map((p) => Number.parseInt(p.grade, 10) || 0);
+  d.stroke(C.ink);
+  d.pdf.setLineWidth(0.6);
+  shape(scores);
+  params.forEach((p, i) => {
+    const [x, y] = at(i, 100);
+    const side = Math.round(x - cx);
+    const align = side > 2 ? "left" : side < -2 ? "right" : "center";
+    const tx = x + (side > 2 ? 3 : side < -2 ? -3 : 0);
+    const ty = y + (side === 0 ? (y < cy ? -3 : 6) : 1);
+    d.font("normal", 8);
+    d.color(C.ink);
+    d.pdf.text(safe(`${p.name} ${scores[i]}`), tx, ty, { align });
+  });
+  d.y = cy + radius + 12;
+}
+
 /** One card: the opening sentence, then each labelled line. */
 function drawGlance(d: Doc, glance: NonNullable<KaiReportPdfData["glance"]>) {
   const size = 9.5;
@@ -795,7 +839,18 @@ export async function buildKaiReportPdf(
     drawMovement(d, data.movementGroups);
   }
 
-  d.section(data.kind === "initial" ? "Your baseline scores" : "Your scores today");
+  if (data.skinType) {
+    d.section("Your skin type", 12);
+    drawCard(d, `${data.skinType.code}: ${data.skinType.words.join(", ")}`, 11);
+  }
+  if (data.parameters.length >= 3) {
+    d.section("Your skin web (further from the centre is better)", 80);
+    drawRadar(d, data.parameters);
+  }
+
+  d.section(
+    `${data.kind === "initial" ? "Your baseline scores" : "Your scores today"} (100 is the best, 1 is the lowest)`
+  );
   drawScores(d, data.parameters, data.kind === "initial");
 
   if (data.takeaway && !data.glance) {

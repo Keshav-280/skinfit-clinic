@@ -6,8 +6,13 @@ export function parseClinicDeviceReportKind(
   return value === "medixora" || value === "inbody" ? value : null;
 }
 
+/** Patients never see the in-clinic machine's name, including in titles and messages saved earlier. */
+export function withoutDeviceName(text: string): string {
+  return text.replace(/medi[\s_-]?xora/gi, "Skin analysis");
+}
+
 export function clinicDeviceReportLabel(kind: ClinicDeviceReportKind): string {
-  return kind === "inbody" ? "InBody report" : "Medixora report";
+  return kind === "inbody" ? "InBody report" : "Skin analysis report";
 }
 
 /** Prefer the uploaded file name; fall back to Medixora / InBody for older rows. */
@@ -18,13 +23,14 @@ export function clinicDeviceReportDisplayTitle(
   const raw = title?.trim() ?? "";
   if (
     raw &&
-    !/ - (Medixora|InBody) report$/i.test(raw) &&
+    !/ - (Medixora|Skin analysis|InBody) report$/i.test(raw) &&
     raw.toLowerCase() !== "medixora report" &&
+    raw.toLowerCase() !== "skin analysis report" &&
     raw.toLowerCase() !== "inbody report"
   ) {
-    return raw;
+    return withoutDeviceName(raw);
   }
-  return (kind ? clinicDeviceReportLabel(kind) : raw) || "Clinic report";
+  return withoutDeviceName((kind ? clinicDeviceReportLabel(kind) : raw) || "Clinic report");
 }
 
 export function sanitizeClinicReportFileName(

@@ -161,7 +161,7 @@ export function SwissReport({ data }: { data: ConceptReportData }) {
           href="/dashboard?book=1"
           className="mt-10 block bg-[#161410] py-4 text-center text-[13px] font-medium uppercase tracking-[0.16em] text-[#F3EEE4]"
         >
-          Book a Medixora scan
+          Book an in-clinic skin analysis
         </Link>
         <Link
           href="/dashboard/chat?assistant=doctor"

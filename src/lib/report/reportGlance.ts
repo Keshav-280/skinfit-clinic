@@ -3,6 +3,8 @@
  * only value added here is "Focus Areas", read from the staff marks. Pure module.
  */
 import type { GeneratedGlance } from "@/src/lib/report/generateReportContent";
+import { pickPriorities, priorityLines } from "@/src/lib/report/priorities";
+import { SKIN_CAUTIONS, type CautionArea } from "@/src/lib/report/skinCautions";
 
 export type ReportGlance = { intro: string; lines: Array<{ label: string; text: string }> };
 
@@ -47,20 +49,33 @@ export function whereLine(scores: unknown, needsAttention: string | undefined): 
     .join(" ");
 }
 
+/** The top three areas from the staff's scores; empty when the scan has none. */
+function staffPriorities(scores: unknown, concern: unknown, age: unknown): CautionArea[] {
+  const staff = (scores as { staffReview?: { scores?: Record<string, unknown> } } | null)?.staffReview?.scores;
+  const underAge = typeof age === "number" && age > 0 && age < 35;
+  return pickPriorities(staff, concern, underAge ? ["wrinkles"] : []);
+}
+
 /** The first two sentences: the greeting and what happened to their concern. */
 const opening = (summary: string) =>
   (summary.trim().match(/[^.!?]+[.!?]+/g) ?? []).slice(0, 2).join("").trim();
 
-export function buildGlance(input: { llm: Llm; scores: unknown }): ReportGlance | null {
+export function buildGlance(input: { llm: Llm; scores: unknown; concern?: unknown; age?: unknown }): ReportGlance | null {
   const { llm } = input;
   if (!llm) return null;
-  const first = llm.actions?.[0];
+  const goals = (llm.actions ?? [])
+    .slice(0, 4)
+    .map((a) => (typeof a === "string" ? a : a?.title ?? "").trim())
+    .filter(Boolean)
+    .join("\n");
+  const priorities = staffPriorities(input.scores, input.concern, input.age);
   const entries: Array<[string, string | undefined]> = [
-    ["Skin Strengths", llm.glance?.doing_well],
+    ["Your Priorities", priorityLines(priorities)],
+    ["What Looks Good", llm.glance?.doing_well],
     ["Areas to Improve", llm.glance?.needs_attention],
     ["Focus Areas", whereLine(input.scores, llm.glance?.needs_attention)],
-    ["Weekly Skin Goals", typeof first === "string" ? first : first?.title],
-    ["Skin Care Cautions", llm.glance?.avoid],
+    ["Weekly Skin Goals", goals],
+    ["Skin Care Cautions", priorities[0] ? SKIN_CAUTIONS[priorities[0]] : llm.glance?.avoid],
   ];
   const lines = entries.flatMap(([label, text]) => (text?.trim() ? [{ label, text: text.trim() }] : []));
   const intro = opening(llm.summary ?? "");

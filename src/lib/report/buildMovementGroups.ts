@@ -40,10 +40,10 @@ function arrowTag(
   kind: MovementKind
 ): { tag: string; type: "up" | "hold" | "down" } {
   if (kind === "improved") {
-    return { tag: `↑ ${prevGrade}→${currGrade}`, type: "up" };
+    return { tag: `Better, was ${prevGrade}`, type: "up" };
   }
   if (kind === "declined") {
-    return { tag: `↓ ${prevGrade}→${currGrade}`, type: "down" };
+    return { tag: `Needs care, was ${prevGrade}`, type: "down" };
   }
   return { tag: "Steady", type: "hold" };
 }

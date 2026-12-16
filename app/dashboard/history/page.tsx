@@ -18,7 +18,7 @@ import { patientScanImagePath } from "../../../src/lib/patientScanImagePath";
 import { analysisResultsToParams } from "../../../src/lib/skinScanAnalysis";
 import { kaiScoreFromScanRow } from "../../../src/lib/resolveScanDisplayScores";
 import { ensureClinicDeviceReportColumns } from "../../../src/lib/clinicExternalReports";
-import { clinicDeviceReportLabel } from "../../../src/lib/clinicDeviceReportKind";
+import { clinicDeviceReportLabel, withoutDeviceName } from "../../../src/lib/clinicDeviceReportKind";
 
 export default async function HistoryPage() {
   const userId = await getSessionUserId();
@@ -191,7 +191,7 @@ export default async function HistoryPage() {
         r.reportKind === "inbody" ? ("inbody" as const) : ("medixora" as const);
       return {
         id: r.id,
-        title: r.title?.trim() || clinicDeviceReportLabel(reportKind),
+        title: withoutDeviceName(r.title?.trim() || clinicDeviceReportLabel(reportKind)),
         reportKind,
         kind: "external_clinic_report" as const,
         status: r.status,

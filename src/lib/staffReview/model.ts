@@ -13,7 +13,7 @@ export const STAFF_AREAS = [
   { key: "pigmentation", label: "Pigmentation" },
   { key: "under_eye", label: "Under-eye" },
   { key: "wrinkles", label: "Wrinkles" },
-  { key: "sagging_volume", label: "Sagging and volume" },
+  { key: "sagging_volume", label: "Sagging and collagen" },
 ] as const;
 
 export type StaffAreaKey = (typeof STAFF_AREAS)[number]["key"];
