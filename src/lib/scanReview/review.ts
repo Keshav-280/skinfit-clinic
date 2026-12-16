@@ -190,7 +190,7 @@ async function loadReview(id: string) {
   return r ?? null;
 }
 
-function posePhotos(pending: PendingScan) {
+export function posePhotos(pending: PendingScan) {
   const captures = pending.scanValues.faceCaptureImages as never;
   const gallery = buildFaceCaptureGallery(0, captures) ?? [];
   const index = (view: PhotoView) => {

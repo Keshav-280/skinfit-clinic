@@ -1449,6 +1449,29 @@
       ]
     },
     {
+      "id": "SERVER-IMAGE-PINS",
+      "title": "The web and ml-worker images ask only for library versions that can still be installed together (mediapipe 0.10.15, numpy 1.x)",
+      "source": "Deploy failed on 14 December 2026: mediapipe 0.10.14 removed from PyPI",
+      "checks": [
+        { "type": "present", "file": "apps/ml-worker/python/requirements-mask-restrict.txt", "pattern": "mediapipe==0.10.15" },
+        { "type": "present", "file": "apps/ml-worker/python/requirements-mask-restrict.txt", "pattern": "numpy>=1.26.0,<2" },
+        { "type": "present", "file": "apps/ml-worker/python/requirements-identity.txt", "pattern": "numpy>=1.26.0,<2" }
+      ]
+    },
+    {
+      "id": "FIRST-LOOK-REPORT",
+      "title": "While a scan waits for the clinic's review the patient sees a first look: a then-vs-now photo slider and an at-a-glance summary with no scores; every other report section is shown locked with one line saying it unlocks after the dermatologist's detailed review",
+      "source": "Founder, 16 December 2026: make an initial report before the 24-48 hour report",
+      "checks": [
+        { "type": "present", "file": "src/lib/scanReview/firstLookRules.ts", "pattern": "unlocked after a detailed review by the dermatologist at the clinic" },
+        { "type": "present", "file": "app/dashboard/first-look/page.tsx", "pattern": "ThenNowCompare" },
+        { "type": "present", "file": "app/dashboard/first-look/page.tsx", "pattern": "FirstLookLockedSections" },
+        { "type": "present", "file": "src/lib/scanReview/firstLookRules.ts", "pattern": "must not contain any digit, number, score or percentage" },
+        { "type": "present", "file": "components/dashboard/UnderReviewNotice.tsx", "pattern": "See your first look" },
+        { "type": "manual", "how": "After deploy: take a scan with a test account that already has an older scan. On the under-review screen tap See your first look: the photo slider shows the older photo and today's, the At a glance card appears within a minute or two with no digit anywhere, and seven locked sections each show the one unlock line. Then submit the staff review at /skin-review: the same address now opens the full report. Also check a brand new account (no older scan): it shows Your starting photo, not a slider." }
+      ]
+    },
+    {
       "id": "REMINDER-OPT-IN",
       "title": "Weekly reminders go only to patients who said yes in the popup or profile; Sunday 10 am IST; only pending items; says how to stop",
       "source": "25 Nov: 'keep Sunday 10 a.m.', 'don't send the mails to every user... a pop-up... only those users will get the reminders and emails'",

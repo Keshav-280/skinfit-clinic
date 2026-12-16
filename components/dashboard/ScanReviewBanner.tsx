@@ -30,7 +30,14 @@ export function ScanReviewBanner() {
   }, [pathname]);
 
   // The scan screen shows its own message.
-  if (!data || data.state === "none" || pathname?.startsWith("/dashboard/scan")) return null;
+  if (
+    !data ||
+    data.state === "none" ||
+    pathname?.startsWith("/dashboard/scan") ||
+    pathname?.startsWith("/dashboard/first-look")
+  ) {
+    return null;
+  }
 
   if (data.state === "pending") {
     return (
@@ -38,7 +45,10 @@ export function ScanReviewBanner() {
         <Clock className="mt-0.5 h-5 w-5 shrink-0 text-[#1E1B31]" aria-hidden />
         <p className="text-sm text-[#1E1B31]">
           <span className="font-semibold">Your scan is being reviewed.</span> Your report will be
-          ready within 48 hours.
+          ready within 48 hours.{" "}
+          <Link href="/dashboard/first-look" className="font-semibold underline underline-offset-2">
+            See your first look
+          </Link>
         </p>
       </div>
     );

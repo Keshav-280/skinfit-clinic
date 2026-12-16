@@ -34,6 +34,8 @@ const STATEMENTS = [
   `ALTER TABLE scan_reviews ADD COLUMN IF NOT EXISTS draft jsonb`,
   `ALTER TABLE scan_reviews ADD COLUMN IF NOT EXISTS submitted jsonb`,
   `ALTER TABLE scan_reviews ADD COLUMN IF NOT EXISTS reviewer varchar(80)`,
+  // The patient's "first look" (then-vs-now and at-a-glance, no scores) while the scan waits.
+  `ALTER TABLE scan_reviews ADD COLUMN IF NOT EXISTS first_look jsonb`,
   `CREATE INDEX IF NOT EXISTS scan_reviews_status_idx ON scan_reviews (status, captured_at)`,
   `CREATE INDEX IF NOT EXISTS scan_reviews_user_idx ON scan_reviews (user_id, captured_at DESC)`,
   `CREATE UNIQUE INDEX IF NOT EXISTS scan_reviews_job_uidx ON scan_reviews (job_id) WHERE job_id IS NOT NULL`,

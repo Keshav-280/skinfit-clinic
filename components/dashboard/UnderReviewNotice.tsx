@@ -28,13 +28,22 @@ export function UnderReviewNotice({
       {closeTabOnly ? (
         <p className="mt-4 text-xs text-[#6B7280]">You can close this tab.</p>
       ) : (
-        <Link
-          href="/dashboard"
-          onClick={onDone}
-          className="mx-auto mt-6 flex min-h-[44px] w-full max-w-[240px] items-center justify-center rounded-xl bg-[#1E1B31] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#242A5F]"
-        >
-          Go to dashboard
-        </Link>
+        <div className="mx-auto mt-6 flex w-full max-w-[240px] flex-col gap-2.5">
+          <Link
+            href="/dashboard/first-look"
+            onClick={onDone}
+            className="flex min-h-[44px] w-full items-center justify-center rounded-xl bg-[#1E1B31] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#242A5F]"
+          >
+            See your first look
+          </Link>
+          <Link
+            href="/dashboard"
+            onClick={onDone}
+            className="flex min-h-[44px] w-full items-center justify-center rounded-xl border border-[#1E1B31]/20 px-4 text-sm font-semibold text-[#1E1B31] transition-colors hover:bg-[#1E1B31]/5"
+          >
+            Go to dashboard
+          </Link>
+        </div>
       )}
     </section>
   );
