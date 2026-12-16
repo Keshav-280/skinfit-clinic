@@ -19,7 +19,7 @@ import { scanImageNextResponse } from "@/src/lib/scanImageHttpResponse";
 import { sixFromMachine } from "@/src/lib/medixora/glance";
 import { formatScanDate, type ScoreRow } from "@/src/lib/medixora/report";
 import { ensureMedixoraSchema } from "@/src/lib/medixora/store";
-import { ensureScanReviewSchema } from "@/src/lib/scanReview/hold";
+import { ensureScanReviewSchema, scanReviewHoldEnabled } from "@/src/lib/scanReview/hold";
 import { publishScan, type PendingScan } from "@/src/lib/scanReview/publish";
 import { POSE_OF_VIEW, staffScanFromPending } from "@/src/lib/staffReview/build";
 import { drawShapesOnPhoto } from "@/src/lib/staffReview/draw";
@@ -76,11 +76,34 @@ export async function usersWithScanInReviewSince(since: Date): Promise<string[]>
   return found.map((r) => String(r.user_id));
 }
 
+/** The patient's newest scan job, when it matters to them: still running, or failed with nothing since. */
+export async function latestAppScanJob(userId: string): Promise<"working" | "failed" | null> {
+  if (!scanReviewHoldEnabled()) return null;
+  const [job] = await rows(
+    sql`SELECT j.status,
+               j.created_at > now() - interval '20 minutes' AS recent,
+               j.created_at > now() - interval '48 hours' AS fresh,
+               EXISTS (SELECT 1 FROM scans s WHERE s.user_id = j.user_id AND s.created_at > j.created_at)
+                 OR EXISTS (SELECT 1 FROM scan_reviews r WHERE r.user_id = j.user_id AND r.captured_at > j.created_at) AS newer
+        FROM scan_jobs j WHERE j.user_id = ${userId} ORDER BY j.created_at DESC LIMIT 1`
+  );
+  if (!job) return null;
+  if ((job.status === "pending" || job.status === "processing") && job.recent === true) return "working";
+  if (job.status === "failed" && job.fresh === true && job.newer !== true) return "failed";
+  return null;
+}
+
 /** What the patient's dashboard should say. A retake request lasts until they scan again. */
 export async function patientReviewState(
   userId: string
 ): Promise<{ state: "none" } | { state: "pending" } | { state: "retake"; reason: string }> {
   if (await hasPendingScanReview(userId)) return { state: "pending" };
+  // Just sent and still being analysed, or the analysis could not read the photos.
+  const job = await latestAppScanJob(userId);
+  if (job === "working") return { state: "pending" };
+  if (job === "failed") {
+    return { state: "retake", reason: "We could not read your photos. Please take them again in good light." };
+  }
   const [latest] = await rows(
     sql`SELECT r.status, r.reason,
                EXISTS (SELECT 1 FROM scans s WHERE s.user_id = r.user_id AND s.created_at > r.captured_at) AS newer

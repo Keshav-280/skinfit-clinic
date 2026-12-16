@@ -1582,6 +1582,37 @@
       ]
     },
     {
+      "id": "QUESTIONS-AUTO-ADVANCE",
+      "title": "Answering the last tap question of a section opens the next section; typed answers and final submit still need the button",
+      "source": "Founder, 17 December 2026: questionnaire UI",
+      "checks": [
+        { "type": "present", "file": "components/checkin/WeeklyCheckinFlow.tsx", "pattern": "setTouched" },
+        { "type": "present", "file": "components/intake/ClinicIntakeForm.tsx", "pattern": "finishesSection" },
+        { "type": "manual", "how": "After deploy, on a phone: weekly check-in first screen moves on about a second and a half after the last food choice; patient form section 2 moves on after tapping No to procedures." }
+      ]
+    },
+    {
+      "id": "NO-WAIT-AFTER-SCAN",
+      "title": "After the photos are sent the patient sees the skin-team screen within seconds; analysis carries on in the background and a failure is still shown; no 'Dr. SkinFit Clinic' card on the schedule",
+      "source": "Founder, 17 December 2026: the waiting page stayed 3 to 4 minutes",
+      "checks": [
+        { "type": "present", "file": "components/dashboard/ScanQueuedConfirmation.tsx", "pattern": "data.reviewHold" },
+        { "type": "present", "file": "src/lib/scanReview/review.ts", "pattern": "latestAppScanJob" },
+        { "type": "absent", "paths": ["components/dashboard/AppointmentsCalendarClient.tsx"], "pattern": "Your clinic doctor" },
+        { "type": "manual", "how": "After deploy: time a scan on a phone from the last photo to the skin-team screen (under 10 seconds); open See your first look at once (preparing screen), then again after a few minutes; the scan appears in /skin-review." }
+      ]
+    },
+    {
+      "id": "CHAT-KNOWS-PROFILE",
+      "title": "The chat is told the patient's age, gender, skin type and main concern and never asks for them again",
+      "source": "Founder, 17 December 2026: the chat asked for an age already on the form",
+      "checks": [
+        { "type": "present", "file": "app/api/ai/chat/route.ts", "pattern": "profileLine: chatProfileLine\\(user\\)" },
+        { "type": "present", "file": "src/lib/chatProfileLine.ts", "pattern": "never ask for these again" },
+        { "type": "manual", "how": "After deploy, with an account that filled the form: ask the chat for a routine; it uses the age and does not ask for it." }
+      ]
+    },
+    {
       "id": "REMINDER-OPT-IN",
       "title": "Weekly reminders go only to patients who said yes in the popup or profile; Sunday 10 am IST; only pending items; says how to stop",
       "source": "25 Nov: 'keep Sunday 10 a.m.', 'don't send the mails to every user... a pop-up... only those users will get the reminders and emails'",

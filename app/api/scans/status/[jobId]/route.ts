@@ -4,6 +4,7 @@ import { db } from "@/src/db";
 import { scanJobs } from "@/src/db/schema";
 import { getSessionUserIdFromRequest } from "@/src/lib/auth/get-session";
 import { getJobStatus } from "@/src/lib/infra";
+import { scanReviewHoldEnabled } from "@/src/lib/scanReview/hold";
 import { isJobUnderReview } from "@/src/lib/scanReview/review";
 import { scanJobStaleMessage } from "@/src/lib/scanJobStale";
 
@@ -51,6 +52,8 @@ export async function GET(
     status: row.status,
     scanId,
     underReview,
+    // Every app scan goes to the skin team, so the patient need not wait for the analysis.
+    reviewHold: scanReviewHoldEnabled(),
     error: row.errorText ?? cached?.error,
     updatedAt: row.updatedAt?.toISOString(),
   });

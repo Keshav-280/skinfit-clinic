@@ -1176,23 +1176,6 @@ export default function AppointmentsCalendarClient({
             </p>
           </div>
 
-          <div className="mb-3 flex items-center gap-3 rounded-xl border border-[#E5E7EB] bg-[#FAF8F5] px-3 py-2.5">
-            <ManageGridDoctorAvatar
-              photoUrl={
-                featuredUpcoming?.doctorPhotoUrl ?? assignedDoctor?.photoUrl
-              }
-              className="h-10 w-10"
-            />
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-bold text-[#18181b]">
-                {patientDoctorLabel(
-                  featuredUpcoming?.doctorName ?? assignedDoctor?.name
-                )}
-              </p>
-              <p className="text-[11px] text-[#6B7280]">Your clinic doctor</p>
-            </div>
-          </div>
-
           {!calendarPopupOpen ? (
             <button
               type="button"

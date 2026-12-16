@@ -136,6 +136,8 @@ export function WeeklyCheckinFlow({
     [weekYmd]
   );
 
+  // The question the patient last tapped; used to move on by itself after the last one.
+  const [touched, setTouched] = useState<{ key: string } | null>(null);
   const screen = screens[step]!;
   const isLast = step === screens.length - 1;
   const canNext = screenComplete(screen.fields, answers, showCycle);
@@ -144,6 +146,7 @@ export function WeeklyCheckinFlow({
     key: "sleep_hours" | "stress" | "water" | "exercise_hours",
     value: string
   ) {
+    setTouched({ key });
     setAnswers((prev) => {
       const next = { ...prev, [key]: value };
       saveDraft(next);
@@ -152,6 +155,7 @@ export function WeeklyCheckinFlow({
   }
 
   function setUniversalMulti(key: "nutrition" | "supplements", value: string[]) {
+    setTouched({ key });
     setAnswers((prev) => {
       const next = { ...prev, [key]: value };
       saveDraft(next);
@@ -160,6 +164,7 @@ export function WeeklyCheckinFlow({
   }
 
   function setConcernValue(key: string, value: string | string[] | number | null) {
+    setTouched({ key });
     setAnswers((prev) => {
       const next = {
         ...prev,
@@ -212,14 +217,29 @@ export function WeeklyCheckinFlow({
       return;
     }
     setDir("forward");
+    setTouched(null);
     setStep((s) => Math.min(s + 1, screens.length - 1));
     saveDraft(answers);
   }
 
   function goBack() {
     setDir("back");
+    setTouched(null);
     setStep((s) => Math.max(0, s - 1));
   }
+
+  // Answering the last question opens the next section. Never on the final screen: sending stays a
+  // deliberate tap. A tick-several question waits a moment, so more than one can be picked.
+  useEffect(() => {
+    if (!touched || isLast || mode !== "form" || !canNext) return;
+    const shown = screen.fields.filter((f) => f.conditional !== "cycle_phase" || showCycle);
+    const lastField = shown[shown.length - 1];
+    if (!lastField || touched.key !== lastField.key) return;
+    const wait = lastField.type === "multi" || lastField.type === "autocomplete_multi" ? 1500 : 350;
+    const timer = window.setTimeout(goNext, wait);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [touched]);
 
   if (mode === "done") {
     return (

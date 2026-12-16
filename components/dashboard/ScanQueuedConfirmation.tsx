@@ -42,6 +42,7 @@ export function ScanQueuedConfirmation({
         status?: string;
         scanId?: number | null;
         underReview?: boolean;
+        reviewHold?: boolean;
         error?: string;
       };
       const status = String(data.status ?? "");
@@ -57,6 +58,12 @@ export function ScanQueuedConfirmation({
       }
       if (status === "completed" && data.underReview) {
         removePendingScanJob(jobId);
+        setPhase("review");
+        return;
+      }
+      // The photos are saved and the face check has passed. The analysis carries on by itself; the
+      // job stays on the pending list, so a failure is still reported.
+      if (data.reviewHold && (status === "pending" || status === "processing")) {
         setPhase("review");
         return;
       }

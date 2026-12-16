@@ -90,6 +90,23 @@ export function ClinicIntakeForm() {
     top.current?.scrollIntoView();
   };
 
+  // Sections that end with a tap question move on by themselves. Typed answers and the final
+  // section still need Continue or Submit.
+  const [tapped, setTapped] = useState<{ field: keyof IntakeAnswers } | null>(null);
+  useEffect(() => {
+    if (!tapped) return;
+    const finishesSection =
+      (step === 1 && tapped.field === "hadProcedures" && a.hadProcedures === "No") ||
+      (step === 3 && tapped.field === "pregnancy" && a.pregnancy.includes("None of the Above"));
+    if (!finishesSection) return;
+    const timer = window.setTimeout(() => {
+      setTapped(null);
+      next();
+    }, 350);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tapped]);
+
   const stepErrors = (n: number) => intakeErrors(sanitizeIntake(a)).filter((e) => e.step === n);
 
   async function submit() {
@@ -198,7 +215,10 @@ export function ClinicIntakeForm() {
       <legend className={LABEL}>{label}</legend>
       <div className={grid(options)}>
         {options.map((o) =>
-          chip(a[field] === o, o, () => set({ [field]: a[field] === o ? "" : o } as Partial<IntakeAnswers>))
+          chip(a[field] === o, o, () => {
+            setTapped({ field });
+            set({ [field]: a[field] === o ? "" : o } as Partial<IntakeAnswers>);
+          })
         )}
       </div>
       {errorFor(field)}
@@ -218,6 +238,7 @@ export function ClinicIntakeForm() {
               : o === exclusive
                 ? [o]
                 : [...a[field].filter((x) => x !== exclusive), o];
+            setTapped({ field });
             set({ [field]: nextValue } as Partial<IntakeAnswers>);
           })
         )}

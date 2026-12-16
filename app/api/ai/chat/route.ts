@@ -28,6 +28,7 @@ import { formatKaiReferences, retrieveKaiReferences } from "@/src/lib/kaiKnowled
 import { KAI_SYSTEM_PROMPT } from "@/src/lib/kaiPersona";
 import { KAI_BOOKING_TOOLS, runKaiBookingTool } from "@/src/lib/chatBooking";
 import { chatReviewStatusLine } from "@/src/lib/scanReview/chatStatus";
+import { chatProfileLine } from "@/src/lib/chatProfileLine";
 import { patientReviewState } from "@/src/lib/scanReview/review";
 import type { ChatCompletionMessageParam } from "openai/resources/chat/completions";
 
@@ -235,6 +236,7 @@ function buildPatientContext(params: {
   nextAppointment: ChatAppointment | undefined;
   reminders: Array<ChatReminder>;
   reviewLine: string;
+  profileLine: string;
 }) {
   const {
     userName,
@@ -249,6 +251,7 @@ function buildPatientContext(params: {
     nextAppointment,
     reminders,
     reviewLine,
+    profileLine,
   } = params;
 
   const latestExtra = latestScan
@@ -339,6 +342,7 @@ function buildPatientContext(params: {
 
   return [
     `Patient: ${userName}`,
+    ...(profileLine ? [profileLine] : []),
     ``,
     ...(reviewLine ? [reviewLine, ``] : []),
     latestScanLine,
@@ -642,6 +646,7 @@ export async function POST(req: Request) {
     nextAppointment,
     reminders,
     reviewLine,
+    profileLine: chatProfileLine(user),
   });
 
   const systemPrompt = ASSISTANT_SYSTEM[normalizedAssistant];

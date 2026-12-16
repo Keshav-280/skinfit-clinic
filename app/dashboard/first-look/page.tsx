@@ -13,7 +13,7 @@ import {
   scheduleFirstLook,
 } from "@/src/lib/scanReview/firstLook";
 import { firstLookGlance, routineFallbackGlance } from "@/src/lib/scanReview/firstLookRules";
-import { posePhotos } from "@/src/lib/scanReview/review";
+import { latestAppScanJob, posePhotos } from "@/src/lib/scanReview/review";
 import { REVIEW_HOURS } from "@/src/lib/staffReview/model";
 import { FirstLookLockedSections } from "@/components/report/FirstLookLockedSections";
 import { ReportAutoRefresh } from "@/components/report/ReportAutoRefresh";
@@ -30,6 +30,19 @@ export default async function FirstLookPage() {
   if (!userId) redirect("/login");
 
   const review = await loadPendingReview(userId);
+  if (!review && (await latestAppScanJob(userId)) === "working") {
+    return (
+      <div className="mx-auto w-full max-w-md space-y-4 pb-10">
+        <h1 className="font-headline text-2xl font-bold tracking-tight text-[#1E1B31]">Your first look</h1>
+        <p className="text-sm leading-relaxed text-[#6B7280]">
+          Your photos are saved. Your first look will be ready in a few minutes, and your full report within{" "}
+          {REVIEW_HOURS} hours.
+        </p>
+        <ReportAutoRefresh enabled maxTries={60} message="kAI is looking at your photos. This page updates by itself." />
+        <FirstLookLockedSections />
+      </div>
+    );
+  }
   if (!review) {
     // Released (or nothing waiting): go to the real report.
     const [latest] = await db
