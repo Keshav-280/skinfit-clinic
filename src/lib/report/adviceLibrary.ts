@@ -102,7 +102,7 @@ const entry = (status: string, goals: AdviceGoal[], caution: string): AreaAdvice
 export const ADVICE: Record<CautionArea, Record<Band, AreaAdvice>> = {
   active_acne: {
     5: entry(
-      "Breakouts are an area of strength in your skin, with very few pimples showing.",
+      "Breakouts are an area of strength in your skin, with almost no pimples.",
       [G.acne.cleanse, G.acne.sunscreen, G.acne.moisturise, G.acne.pillow],
       "Keep washing gently morning and night. Do not start harsh new products, as they may upset skin that is clear right now."
     ),
@@ -112,132 +112,132 @@ export const ADVICE: Record<CautionArea, Record<Band, AreaAdvice>> = {
       "Do not squeeze or pick the few pimples you have, as this may leave marks. Wash gently morning and night."
     ),
     3: entry(
-      "Breakouts are the key area to focus on right now, with a fair number of pimples showing.",
+      "Breakouts are the key area to focus on right now, as a fair number of pimples are present.",
       [G.acne.cleanse, G.acne.nopick, G.acne.moisturise, G.acne.pillow, G.acne.sunscreen],
       "Use a gentle cleanser morning and night, and after sweating. Do not squeeze or pick pimples, as this may leave marks."
     ),
     2: entry(
-      "Breakouts are your biggest opportunity right now, with a large number of pimples showing.",
+      "Breakouts are your biggest opportunity right now, as there are many pimples.",
       [G.acne.visit, G.acne.cleanse, G.acne.nopick, G.acne.moisturise, G.acne.hair],
       "Do not squeeze, pick or scrub pimples, as this may spread the breakout and leave marks. Avoid heavy creams and oils on your face."
     ),
     1: entry(
-      "Breakouts are your biggest opportunity right now, with a very large number of pimples showing.",
+      "Breakouts are your biggest opportunity right now, as pimples are widespread.",
       [G.acne.visit, G.acne.cleanse, G.acne.nopick, G.acne.moisturise, G.acne.sunscreen],
       "Do not squeeze, pick or scrub your skin, as this may make breakouts worse and leave lasting marks. Use only gentle products until the dermatologist advises you."
     ),
   },
   acne_scar: {
     5: entry(
-      "Acne marks are an area of strength in your skin, with very few marks showing.",
+      "Acne marks are an area of strength in your skin, with almost none left behind.",
       [G.marks.sunscreen, G.marks.moisturise, G.marks.nopick, G.marks.gentle],
       "Wear sunscreen every morning, as sun may make any marks last longer."
     ),
     4: entry(
-      "Acne mark concerns are minimal in your current scan, with only a few light marks.",
+      "Acne mark concerns are minimal in your current scan, with a few light marks.",
       [G.marks.sunscreen, G.marks.nopick, G.marks.moisturise, G.marks.gentle],
       "Wear sunscreen every morning, as sun may make marks last longer. Do not pick pimples, as this may leave new marks."
     ),
     3: entry(
-      "Acne marks are the key area to focus on right now, with a fair number of marks showing.",
+      "Acne marks are the key area to focus on right now, as a fair number of marks remain.",
       [G.marks.sunscreen, G.marks.nopick, G.marks.gentle, G.marks.moisturise, G.marks.patience],
       "Wear sunscreen every morning, as sun may make marks last longer. Do not pick or scrub them."
     ),
     2: entry(
-      "Acne marks are your biggest opportunity right now, with many marks showing.",
+      "Acne marks are your biggest opportunity right now, as many marks have been left behind.",
       [G.marks.sunscreen, G.marks.visit, G.marks.nopick, G.marks.gentle, G.marks.patience],
       "Wear sunscreen every morning, as sun may make marks last longer. Do not pick or scrub them."
     ),
     1: entry(
-      "Acne marks are your biggest opportunity right now, with a very large number of marks showing.",
+      "Acne marks are your biggest opportunity right now, as marks are widespread.",
       [G.marks.visit, G.marks.sunscreen, G.marks.nopick, G.marks.gentle, G.marks.moisturise],
       "Do not pick or scrub your marks, and keep them away from the sun, as this may make them darker and last longer. Wear sunscreen daily."
     ),
   },
   pigmentation: {
     5: entry(
-      "Dark spots are an area of strength in your skin, with very few spots showing.",
+      "Dark spots are an area of strength in your skin, with a clear, even tone.",
       [G.spots.sunscreen, G.spots.cover, G.spots.moisturise, G.spots.nopick],
       "Wear sunscreen every morning, as sun is the main thing that may create new dark spots."
     ),
     4: entry(
-      "Dark spot concerns are minimal in your current scan, with only a few light spots.",
+      "Dark spot concerns are minimal in your current scan, with a few light patches.",
       [G.spots.sunscreen, G.spots.cover, G.spots.nopick, G.spots.moisturise],
       "Wear sunscreen every morning and apply it again when outdoors. Do not scrub your skin, as this may darken spots."
     ),
     3: entry(
-      "Dark spots are the key area to focus on right now, with a fair number of spots showing.",
+      "Dark spots are the key area to focus on right now, as some uneven tone is present.",
       [G.spots.sunscreen, G.spots.cover, G.spots.nopick, G.spots.gentle, G.spots.visit],
       "Wear sunscreen every morning and apply it again when outdoors. Avoid midday sun and hard scrubbing, which may darken spots."
     ),
     2: entry(
-      "Dark spots are your biggest opportunity right now, with many spots showing.",
+      "Dark spots are your biggest opportunity right now, as the uneven tone is easy to see.",
       [G.spots.sunscreen, G.spots.visit, G.spots.cover, G.spots.nopick, G.spots.gentle],
       "Wear sunscreen every morning and apply it again when outdoors. Avoid midday sun and hard scrubbing, which may darken spots."
     ),
     1: entry(
-      "Dark spots are your biggest opportunity right now, with a very large number of spots showing.",
+      "Dark spots are your biggest opportunity right now, as dark patches are widespread.",
       [G.spots.visit, G.spots.sunscreen, G.spots.cover, G.spots.nopick, G.spots.gentle],
       "Avoid midday sun and hard scrubbing, and wear sunscreen every morning, as sun and rubbing may darken spots further."
     ),
   },
   under_eye: {
     5: entry(
-      "The under-eye area is an area of strength in your skin, with very few dark circles showing.",
+      "The under-eye area is an area of strength in your skin, with almost no dark circles.",
       [G.eyes.sleep, G.eyes.norub, G.eyes.moisturise, G.eyes.sunglasses],
       "Keep sleeping on time and avoid rubbing your eyes, as this may help keep the skin around them healthy."
     ),
     4: entry(
-      "Under-eye concerns are minimal in your current scan, with only light dark circles.",
+      "Under-eye concerns are minimal in your current scan, with only light shadows.",
       [G.eyes.sleep, G.eyes.norub, G.eyes.moisturise, G.eyes.sunglasses],
       "Sleep on time and avoid rubbing your eyes, as this may help keep the skin around them healthy."
     ),
     3: entry(
-      "The under-eye area is the key area to focus on right now, with visible dark circles.",
+      "The under-eye area is the key area to focus on right now, as dark circles are noticeable.",
       [G.eyes.sleep, G.eyes.norub, G.eyes.water, G.eyes.moisturise, G.eyes.sunglasses],
       "Sleep on time, apply moisturiser gently around the eyes, and avoid rubbing them."
     ),
     2: entry(
-      "The under-eye area is your biggest opportunity right now, with clear dark circles.",
+      "The under-eye area is your biggest opportunity right now, as the dark circles are clear.",
       [G.eyes.sleep, G.eyes.norub, G.eyes.water, G.eyes.visit, G.eyes.screen],
       "Sleep on time, apply moisturiser gently around the eyes, and avoid rubbing them."
     ),
     1: entry(
-      "The under-eye area is your biggest opportunity right now, with deep dark circles showing.",
+      "The under-eye area is your biggest opportunity right now, as the dark circles are deep.",
       [G.eyes.visit, G.eyes.sleep, G.eyes.norub, G.eyes.water, G.eyes.moisturise],
       "Do not rub or press around your eyes, and do not try new products there until the dermatologist has looked at the area."
     ),
   },
   wrinkles: {
     5: entry(
-      "Fine lines are an area of strength in your skin, with very few lines showing.",
+      "Fine lines are an area of strength in your skin, with smooth skin and almost no lines.",
       [G.lines.sunscreen, G.lines.moisturise, G.lines.sleep, G.lines.sunglasses],
       "Wear sunscreen every morning, as sun is the main thing that may bring fine lines earlier."
     ),
     4: entry(
-      "Fine line concerns are minimal in your current scan, with only a few light lines.",
+      "Fine line concerns are minimal in your current scan, and the lines are light.",
       [G.lines.sunscreen, G.lines.moisturise, G.lines.sunglasses, G.lines.water],
       "Wear sunscreen every morning and moisturise daily. Avoid long hours in the sun without cover."
     ),
     3: entry(
-      "Fine lines are the key area to focus on right now, with a fair number of lines showing.",
+      "Fine lines are the key area to focus on right now, as a fair number of lines are visible.",
       [G.lines.sunscreen, G.lines.moisturise, G.lines.sunglasses, G.lines.smoke, G.lines.sleep],
       "Use a moisturiser daily and sunscreen every morning. Avoid long hours in the sun without cover."
     ),
     2: entry(
-      "Fine lines are your biggest opportunity right now, with many lines showing.",
+      "Fine lines are your biggest opportunity right now, as many lines are visible.",
       [G.lines.sunscreen, G.lines.moisturise, G.lines.visit, G.lines.sunglasses, G.lines.smoke],
       "Use a moisturiser daily and sunscreen every morning. Avoid long hours in the sun without cover."
     ),
     1: entry(
-      "Fine lines are your biggest opportunity right now, with deep lines showing.",
+      "Fine lines are your biggest opportunity right now, as the lines are deep.",
       [G.lines.visit, G.lines.sunscreen, G.lines.moisturise, G.lines.smoke, G.lines.sunglasses],
       "Avoid long hours in the sun without cover and do not smoke, as both may deepen lines further. Moisturise daily."
     ),
   },
   sagging_volume: {
     5: entry(
-      "Firmness is an area of strength in your skin, with very little sagging showing.",
+      "Firmness is an area of strength in your skin, with very little sagging.",
       [G.firm.sunscreen, G.firm.water, G.firm.sleep, G.firm.protein],
       "Wear sunscreen daily, drink enough water and avoid smoking, as these may help your skin stay firm for longer."
     ),
@@ -247,17 +247,17 @@ export const ADVICE: Record<CautionArea, Record<Band, AreaAdvice>> = {
       "Wear sunscreen daily, drink enough water and avoid smoking, as these may help your skin stay firm for longer."
     ),
     3: entry(
-      "Firmness is the key area to focus on right now, with some sagging showing.",
+      "Firmness is the key area to focus on right now, as some sagging is present.",
       [G.firm.sunscreen, G.firm.protein, G.firm.water, G.firm.sleep, G.firm.moisturise],
       "Wear sunscreen daily, drink enough water and avoid smoking, as these may help your skin stay firm for longer."
     ),
     2: entry(
-      "Firmness is your biggest opportunity right now, with clear sagging showing.",
+      "Firmness is your biggest opportunity right now, as the sagging is clear.",
       [G.firm.sunscreen, G.firm.protein, G.firm.visit, G.firm.smoke, G.firm.crash],
       "Wear sunscreen daily, drink enough water and avoid smoking, as these may help your skin stay firm for longer."
     ),
     1: entry(
-      "Firmness is your biggest opportunity right now, with marked sagging showing.",
+      "Firmness is your biggest opportunity right now, as the sagging is marked.",
       [G.firm.visit, G.firm.sunscreen, G.firm.protein, G.firm.smoke, G.firm.crash],
       "Wear sunscreen daily, avoid smoking and avoid crash diets, as these may make your skin lose firmness faster."
     ),
@@ -275,8 +275,33 @@ const WRINKLE_AGE = 35;
 const YOUNG_WRINKLE_VALUE = 100;
 
 const NO_STRENGTH = "No area stands out yet as an area of strength, and steady daily care may help build one.";
-const ALL_GOOD =
-  "No area needs urgent care right now. Keep up your routine so your skin stays this way.";
+const ALL_GOOD = "No area needs urgent care right now, so keep up your routine to keep your skin this way.";
+
+/** "Breakouts", "Breakouts and dark spots": the first name capitalised, the rest in lower case. */
+function nameList(areas: CautionArea[], startOfSentence = true): string {
+  const names = areas.map((a, i) => (i === 0 && startOfSentence ? AREA_PHRASE[a].noun : AREA_PHRASE[a].noun.toLowerCase()));
+  return names.join(" and ");
+}
+
+/** One friendly sentence for the areas that look good. */
+export function goodLine(areas: CautionArea[], scoreOf: (a: CautionArea) => number): string {
+  const many = areas.length > 1;
+  if (areas.every((a) => bandOf(scoreOf(a)) >= 5)) {
+    return `Good news: ${nameList(areas, false)} ${many || AREA_PHRASE[areas[0]!].verb === "are" ? "are" : "is"} ${many ? "areas" : "an area"} of strength in your skin.`;
+  }
+  const verb = many || AREA_PHRASE[areas[0]!].verb === "are" ? "look" : "looks";
+  return `Good news: ${nameList(areas, false)} ${verb} good, and concerns are minimal in your current scan.`;
+}
+
+/** One sentence for the areas that need care. */
+export function careLine(areas: CautionArea[], scoreOf: (a: CautionArea) => number): string {
+  const many = areas.length > 1;
+  const verb = many || AREA_PHRASE[areas[0]!].verb === "are" ? "are" : "is";
+  if (bandOf(scoreOf(areas[0]!)) <= 2) {
+    return `${nameList(areas)} ${verb} your biggest ${many ? "opportunities" : "opportunity"} right now.`;
+  }
+  return `${nameList(areas)} ${verb} the key ${many ? "areas" : "area"} to focus on right now.`;
+}
 
 export const MAX_GOALS = 4;
 
@@ -392,9 +417,9 @@ export function buildAdvice(input: AdviceInput): Advice | null {
   return {
     headline: headlineFor(priorities[0]!, scoreOf(priorities[0]!)),
     priorities,
-    doingWell: good.length ? good.map((a) => adviceFor(a, scoreOf(a)).status).join(" ") : NO_STRENGTH,
+    doingWell: good.length ? goodLine(good, scoreOf) : NO_STRENGTH,
     needsAttention: care.length
-      ? care.map((a) => adviceFor(a, scoreOf(a)).status).join(" ")
+      ? careLine(care, scoreOf)
       : lowestBand >= 4 && !fixed.length
         ? ALL_GOOD
         : "",

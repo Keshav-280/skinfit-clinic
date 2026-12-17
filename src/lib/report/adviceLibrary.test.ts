@@ -84,6 +84,16 @@ describe("advice table", () => {
     }
   });
 
+  it("does not repeat the same ending in every sentence", () => {
+    const statuses = CAUTION_AREAS.flatMap((area) => BANDS.map((band) => ADVICE[area][band].status));
+    expect(statuses.filter((t) => /\bshowing\b/i.test(t))).toEqual([]);
+    expect(new Set(statuses).size).toBe(statuses.length);
+    // No one word (other than the required phrases) carries more than a third of the sentences.
+    const count = (w: RegExp) => statuses.filter((t) => w.test(t)).length;
+    expect(count(/\bpresent\b/i)).toBeLessThanOrEqual(10);
+    expect(count(/\bvisible\b/i)).toBeLessThanOrEqual(10);
+  });
+
   it("gives worse levels advice to see the dermatologist, and better levels none", () => {
     for (const area of CAUTION_AREAS) {
       expect(ADVICE[area][1].goals.some((g) => g.habit === "visit")).toBe(true);
@@ -119,9 +129,9 @@ describe("choosing advice from results", () => {
 
   it("names strengths and care areas by level, and the caution follows the first priority", () => {
     const a = buildAdvice({ values: sample, concern: null, age: 28 })!;
-    expect(a.needsAttention).toContain("Breakouts are your biggest opportunity");
-    expect(a.needsAttention).toContain("Dark spots are the key area");
-    expect(a.doingWell).toContain("Fine lines are an area of strength");
+    // One short sentence each, naming the two areas together.
+    expect(a.needsAttention).toBe("Breakouts and dark spots are your biggest opportunities right now.");
+    expect(a.doingWell).toBe("Good news: fine lines and firmness look good, and concerns are minimal in your current scan.");
     expect(a.caution).toBe(cautionFor("active_acne", 30));
   });
 
@@ -133,8 +143,17 @@ describe("choosing advice from results", () => {
 
   it("says nothing needs urgent care when every area is good", () => {
     const a = buildAdvice({ values: { active_acne: 85, acne_scar: 90, pigmentation: 70, under_eye: 75, wrinkles: 88, sagging_volume: 82 }, concern: null, age: 28 })!;
-    expect(a.needsAttention).toMatch(/No area needs urgent care/);
-    expect(a.doingWell).toMatch(/area of strength|concerns are minimal/);
+    expect(a.needsAttention).toMatch(/^No area needs urgent care/);
+    expect(a.doingWell).toBe("Good news: fine lines and acne marks are areas of strength in your skin.");
+  });
+
+  it("says it in one sentence, with singular and plural wording right", () => {
+    const one = buildAdvice({ values: { active_acne: 80, acne_scar: 90, pigmentation: 85, under_eye: 90, wrinkles: 95, sagging_volume: 25 }, concern: null, age: 40 })!;
+    expect(one.needsAttention).toBe("Firmness is your biggest opportunity right now.");
+    expect(one.doingWell).toBe("Good news: fine lines and acne marks are areas of strength in your skin.");
+    const mid = buildAdvice({ values: { active_acne: 50, acne_scar: 90, pigmentation: 85, under_eye: 90, wrinkles: 95, sagging_volume: 70 }, concern: null, age: 40 })!;
+    expect(mid.needsAttention).toBe("Breakouts are the key area to focus on right now.");
+    for (const text of [one.needsAttention, one.doingWell, mid.needsAttention]) expect(text.split(/[.!?]\s/).length).toBe(1);
   });
 
   it("never puts fine lines to a patient under 35 as a problem", () => {
@@ -169,7 +188,7 @@ describe("choosing advice from results", () => {
           const text: FirstLookText = {
             intro: "Hi Asha, this is a first look from kAI. The clinic's dermatologist will confirm it in a detailed review.",
             doing_well: a.doingWell,
-            needs_attention: a.needsAttention || "No area needs urgent care right now. Keep up your routine so your skin stays this way.",
+            needs_attention: a.needsAttention || "No area needs urgent care right now, so keep up your routine to keep your skin this way.",
             goal: a.goals,
             avoid: a.caution,
           };

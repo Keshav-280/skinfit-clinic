@@ -75,8 +75,8 @@ export const hasYoungUnderEyeConcern = (age: unknown, value: unknown): boolean =
 export const UNCLEAR_WORDS = /\b(strong|stronger|strongest|strength|strengths|weak|weaker|weakest)\b/i;
 
 /** The founder's wording, so nobody has to guess whether a line is good news or bad. */
-export const GOOD_PHRASES = /(area of strength|concerns? (is|are) minimal)/i;
-export const CARE_PHRASES = /(biggest opportunity|key area to focus)/i;
+export const GOOD_PHRASES = /(areas? of strength|concerns? (is|are) minimal)/i;
+export const CARE_PHRASES = /(biggest opportunit(y|ies)|key areas? to focus)/i;
 
 export const GOAL_LINES = { min: 3, max: 4 } as const;
 
