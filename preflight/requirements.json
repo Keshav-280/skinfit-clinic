@@ -1652,6 +1652,15 @@
       ]
     },
     {
+      "id": "MEDIXORA-PAGE-ONE-FILLED",
+      "title": "Page one of the Medixora report has no large empty gap: the At a glance card grows its text and spacing to fill the space above the contact details, and the closing note keeps its place when it fits",
+      "source": "Founder, 17 December 2026: gap on the front page",
+      "checks": [
+        { "type": "present", "file": "src/lib/sdetectReport/generateKaiReportPdf.ts", "pattern": "glanceExtra" },
+        { "type": "manual", "how": "After deploy: send a Medixora report with a short At a glance and no closing note; page one's card reaches close to the contact details with no big blank band." }
+      ]
+    },
+    {
       "id": "REMINDER-OPT-IN",
       "title": "Weekly reminders go only to patients who said yes in the popup or profile; Sunday 10 am IST; only pending items; says how to stop",
       "source": "25 Nov: 'keep Sunday 10 a.m.', 'don't send the mails to every user... a pop-up... only those users will get the reminders and emails'",

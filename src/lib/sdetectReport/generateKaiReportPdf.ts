@@ -979,7 +979,17 @@ type Glance = NonNullable<KaiReportContent["glance"]>;
 const GLANCE_LABEL_W = 38;
 
 /** Lays the lines out at a size; returns the height and, when `draw`, draws the card. */
-function glanceCard(doc: jsPDF, glance: Glance, x: number, y: number, w: number, size: number, draw: boolean): number {
+function glanceCard(
+  doc: jsPDF,
+  glance: Glance,
+  x: number,
+  y: number,
+  w: number,
+  size: number,
+  draw: boolean,
+  /** Spare height, shared between the rows so the card fills the page. */
+  extra = 0
+): number {
   const lineH = ptToMm(size * 1.3);
   const textW = w - CARD_PAD * 2 - GLANCE_LABEL_W;
   doc.setFont("helvetica", "normal");
@@ -988,8 +998,9 @@ function glanceCard(doc: jsPDF, glance: Glance, x: number, y: number, w: number,
     label: g.label,
     lines: g.text.split("\n").flatMap((part) => wrap(doc, part, textW)),
   }));
-  const top = ptToMm(26);
-  const height = top + rows.reduce((sum, r) => sum + r.lines.length * lineH + ptToMm(5), 0) + ptToMm(3);
+  const top = ptToMm(31);
+  const rowGap = ptToMm(5) + (rows.length ? extra / rows.length : 0);
+  const height = top + rows.reduce((sum, r) => sum + r.lines.length * lineH + rowGap, 0) + ptToMm(3);
   if (!draw) return height;
   roundedCard(doc, x, y, w, height);
   sectionLabel(doc, "at a glance", x + CARD_PAD, y + ptToMm(16));
@@ -1005,7 +1016,7 @@ function glanceCard(doc: jsPDF, glance: Glance, x: number, y: number, w: number,
       doc.text(line, x + CARD_PAD + GLANCE_LABEL_W, ty);
       ty += lineH;
     }
-    ty += ptToMm(5);
+    ty += rowGap;
   }
   return height;
 }
@@ -1049,15 +1060,18 @@ export async function generateKaiReportPdf(
 
   const footerY = pageH - MARGIN - requiredFooterH;
   // The largest readable size that fits above the contact details; otherwise it gets its own page.
-  const glanceSize = content.glance?.length
+  let glanceSize = content.glance?.length
     ? [9, 8.5, 8, 7.5].find((s) => glanceCard(doc, content.glance!, MARGIN, y, contentW, s, false) <= footerY - GAP_AFTER_INSIGHT - y)
     : undefined;
+  let glanceExtra = 0;
+  let afterGlance = y;
   if (content.glance?.length && glanceSize) {
-    y += glanceCard(doc, content.glance, MARGIN, y, contentW, glanceSize, true) + GAP_SECTION;
+    afterGlance = y + glanceCard(doc, content.glance, MARGIN, y, contentW, glanceSize, false) + GAP_SECTION;
   }
   // With the glance card on the page, the closing note is kept only if it still fits.
-  const insightFits = !content.glance?.length || footerY - GAP_AFTER_INSIGHT - y >= MIN_INSIGHT_H;
-  const insightAvailable = Math.max(MIN_INSIGHT_H, footerY - GAP_AFTER_INSIGHT - y);
+  const roomAfterGlance = footerY - GAP_AFTER_INSIGHT - afterGlance;
+  const insightFits = !content.glance?.length || roomAfterGlance >= MIN_INSIGHT_H;
+  const insightAvailable = Math.max(MIN_INSIGHT_H, footerY - GAP_AFTER_INSIGHT - afterGlance);
   const { layout: insightLayout, text: fittedInsight } = resolveInsightLayout(
     doc,
     content.insight,
@@ -1065,8 +1079,26 @@ export async function generateKaiReportPdf(
     insightAvailable
   );
   const insightH = measureInsightHeight(doc, fittedInsight, contentW, insightLayout);
+  const insightPrints = Boolean(
+    fittedInsight && insightFits && (!content.glance?.length || afterGlance + insightH <= footerY)
+  );
 
-  if (fittedInsight && insightFits && (!content.glance?.length || y + insightH <= footerY)) {
+  // Use the space left on the page: larger text first, then more room between the rows. The closing
+  // note, when it prints, keeps its place under the card.
+  if (content.glance?.length && glanceSize) {
+    const below = insightPrints ? GAP_SECTION + insightH : 0;
+    const room = footerY - GAP_SECTION - y - below;
+    const larger = [11, 10.5, 10, 9.5].find(
+      (s) => s > glanceSize! && glanceCard(doc, content.glance!, MARGIN, y, contentW, s, false) <= room
+    );
+    if (larger) glanceSize = larger;
+    const used = glanceCard(doc, content.glance, MARGIN, y, contentW, glanceSize, false);
+    glanceExtra = Math.min(Math.max(0, room - used), content.glance.length * ptToMm(20));
+  }
+  if (content.glance?.length && glanceSize) {
+    y += glanceCard(doc, content.glance, MARGIN, y, contentW, glanceSize, true, glanceExtra) + GAP_SECTION;
+  }
+  if (insightPrints) {
     drawInsightBox(doc, fittedInsight, MARGIN, y, contentW, insightH, insightLayout);
   }
 
