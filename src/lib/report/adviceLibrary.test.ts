@@ -1,0 +1,186 @@
+import { describe, expect, it } from "vitest";
+import {
+  ADVICE,
+  SEVERITY_BANDS,
+  bandOf,
+  buildAdvice,
+  cautionFor,
+  pickGoals,
+  type Band,
+} from "@/src/lib/report/adviceLibrary";
+import { CAUTION_AREAS, type CautionArea } from "@/src/lib/report/skinCautions";
+import {
+  CARE_PHRASES,
+  GOOD_PHRASES,
+  UNCLEAR_WORDS,
+  WRINKLE_WORDS,
+  checkFirstLook,
+  type FirstLookText,
+} from "@/src/lib/scanReview/firstLookRules";
+
+const BANDS: Band[] = [1, 2, 3, 4, 5];
+const words = (s: string) => s.trim().split(/\s+/).length;
+const BANNED = /\b(declin\w*|trending|baseline|parameters?|diagnos\w*|scores?|points?|grade|percent\w*|out of)\b/i;
+// Medicines, ingredients, procedures and conditions never appear in advice the AI did not check.
+const MEDICAL = /\b(retinol|retinoid|acid|niacinamide|vitamin|peel|laser|microneedl\w*|botox|filler|steroid|antibiotic|isotretinoin|melasma|rosacea|eczema|psoriasis|cancer|hydroquinone|serum)\b/i;
+
+const everyLine = () =>
+  CAUTION_AREAS.flatMap((area) =>
+    BANDS.flatMap((band) => {
+      const a = ADVICE[area][band];
+      return [a.status, a.caution, ...a.goals.map((g) => g.text)].map((text) => ({ area, band, text }));
+    })
+  );
+
+describe("advice table", () => {
+  it("has five levels for each of the six areas, covering 1 to 100 once", () => {
+    expect(CAUTION_AREAS).toHaveLength(6);
+    for (const area of CAUTION_AREAS) expect(Object.keys(ADVICE[area]).sort()).toEqual(["1", "2", "3", "4", "5"]);
+    expect(SEVERITY_BANDS.map((b) => [b.from, b.to])).toEqual([[1, 20], [21, 40], [41, 60], [61, 80], [81, 100]]);
+    expect([0, 1, 20, 21, 40, 41, 60, 61, 80, 81, 100, 130].map(bandOf)).toEqual([1, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 5]);
+  });
+
+  it("uses plain words: no numbers, scores, medicines, procedures or unclear words", () => {
+    for (const { area, band, text } of everyLine()) {
+      const where = `${area} level ${band}: ${text}`;
+      expect(text, where).not.toMatch(/\d/);
+      expect(text, where).not.toMatch(BANNED);
+      expect(text, where).not.toMatch(MEDICAL);
+      expect(text.replace(/areas? of strength/gi, ""), where).not.toMatch(UNCLEAR_WORDS);
+      expect(text, where).not.toMatch(/[!—–]/);
+      expect(text, where).not.toMatch(/[\u{1F000}-\u{1FFFF}]/u);
+      expect(text, where).toMatch(/[.]$/);
+    }
+  });
+
+  it("keeps every line a readable length, with three to five distinct goals", () => {
+    for (const area of CAUTION_AREAS) {
+      for (const band of BANDS) {
+        const a = ADVICE[area][band];
+        expect(words(a.status), `${area} ${band} status`).toBeGreaterThanOrEqual(5);
+        expect(words(a.status), `${area} ${band} status`).toBeLessThanOrEqual(30);
+        expect(words(a.caution), `${area} ${band} caution`).toBeLessThanOrEqual(30);
+        expect(a.goals.length, `${area} ${band} goals`).toBeGreaterThanOrEqual(3);
+        expect(a.goals.length).toBeLessThanOrEqual(5);
+        expect(new Set(a.goals.map((g) => g.habit)).size, `${area} ${band} habits`).toBe(a.goals.length);
+        for (const g of a.goals) {
+          expect(words(g.text), g.text).toBeGreaterThanOrEqual(8);
+          expect(words(g.text), g.text).toBeLessThanOrEqual(30);
+        }
+      }
+    }
+  });
+
+  it("says plainly whether a level is good or needs care", () => {
+    for (const area of CAUTION_AREAS) {
+      for (const band of BANDS) {
+        const status = ADVICE[area][band].status;
+        expect(band >= 4 ? GOOD_PHRASES.test(status) : CARE_PHRASES.test(status), `${area} ${band}: ${status}`).toBe(true);
+        expect(band >= 4 ? CARE_PHRASES.test(status) : GOOD_PHRASES.test(status)).toBe(false);
+      }
+    }
+  });
+
+  it("gives worse levels advice to see the dermatologist, and better levels none", () => {
+    for (const area of CAUTION_AREAS) {
+      expect(ADVICE[area][1].goals.some((g) => g.habit === "visit")).toBe(true);
+      expect(ADVICE[area][5].goals.some((g) => g.habit === "visit")).toBe(false);
+    }
+  });
+});
+
+describe("choosing advice from results", () => {
+  const sample = { active_acne: 30, acne_scar: 70, pigmentation: 55, under_eye: 62, wrinkles: 80, sagging_volume: 75 };
+
+  it("gives the same advice for the same results, whoever the patient is", () => {
+    const a = buildAdvice({ values: sample, concern: "acne", age: 28 });
+    const b = buildAdvice({ values: { ...sample }, concern: "Acne / pimples", age: 41 });
+    expect(a?.goals).toBe(b?.goals);
+    expect(a?.caution).toBe(b?.caution);
+    expect(a?.needsAttention).toBe(b?.needsAttention);
+    expect(a?.priorities).toEqual(["active_acne", "pigmentation", "under_eye"]);
+  });
+
+  it("picks four goals, one habit each, led by the first priority", () => {
+    const goals = buildAdvice({ values: sample, concern: null, age: 28 })!.goals.split("\n");
+    expect(goals).toHaveLength(4);
+    expect(goals[0]).toBe(ADVICE.active_acne[2].goals[0]!.text);
+    expect(goals[1]).toBe(ADVICE.active_acne[2].goals[1]!.text);
+    expect(new Set(goals).size).toBe(4);
+    for (const area of CAUTION_AREAS) for (const band of BANDS) {
+      const picked = pickGoals([{ area, score: SEVERITY_BANDS[band - 1]!.to }, { area: "pigmentation", score: 50 }, { area: "under_eye", score: 50 }]);
+      expect(picked.length).toBe(4);
+      expect(new Set(picked).size).toBe(4);
+    }
+  });
+
+  it("names strengths and care areas by level, and the caution follows the first priority", () => {
+    const a = buildAdvice({ values: sample, concern: null, age: 28 })!;
+    expect(a.needsAttention).toContain("Breakouts are your biggest opportunity");
+    expect(a.needsAttention).toContain("Dark spots are the key area");
+    expect(a.doingWell).toContain("Fine lines are an area of strength");
+    expect(a.caution).toBe(cautionFor("active_acne", 30));
+  });
+
+  it("changes the advice as the level changes", () => {
+    const at = (score: number) => buildAdvice({ values: { ...sample, active_acne: score }, concern: null, age: 28 })!;
+    const cautions = [10, 30, 50].map((s) => at(s).caution);
+    expect(new Set(cautions).size).toBe(3);
+  });
+
+  it("says nothing needs urgent care when every area is good", () => {
+    const a = buildAdvice({ values: { active_acne: 85, acne_scar: 90, pigmentation: 70, under_eye: 75, wrinkles: 88, sagging_volume: 82 }, concern: null, age: 28 })!;
+    expect(a.needsAttention).toMatch(/No area needs urgent care/);
+    expect(a.doingWell).toMatch(/area of strength|concerns are minimal/);
+  });
+
+  it("never puts fine lines to a patient under 35 as a problem", () => {
+    const low = { ...sample, wrinkles: 5 };
+    const a = buildAdvice({ values: low, concern: "wrinkles", age: 29 })!;
+    expect(a.priorities).not.toContain("wrinkles");
+    for (const field of [a.needsAttention, a.goals, a.caution]) expect(field).not.toMatch(WRINKLE_WORDS);
+    // At 35 and over the same results do put them forward.
+    expect(buildAdvice({ values: low, concern: null, age: 35 })!.priorities[0]).toBe("wrinkles");
+  });
+
+  it("leaves out sentences for areas whose wording is written separately", () => {
+    const a = buildAdvice({ values: { ...sample, pigmentation: 20 }, concern: null, age: 25, fixedAreas: ["pigmentation"] })!;
+    expect(a.needsAttention).not.toMatch(/Dark spots/);
+    expect(a.goals).toMatch(/sunscreen/i);
+    const only = buildAdvice({ values: { active_acne: 80, acne_scar: 80, pigmentation: 55, under_eye: 80, wrinkles: 80, sagging_volume: 80 }, concern: null, age: 25, fixedAreas: ["pigmentation"] })!;
+    expect(only.needsAttention).toBe("");
+  });
+
+  it("returns nothing without results", () => {
+    expect(buildAdvice({ values: {}, concern: null, age: 30 })).toBeNull();
+    expect(buildAdvice({ values: null, concern: null, age: 30 })).toBeNull();
+  });
+
+  it("passes the first look's own wording checks for every area at every level", () => {
+    for (const age of [24, 40]) {
+      for (const area of CAUTION_AREAS) {
+        for (const band of BANDS) {
+          const values = Object.fromEntries(CAUTION_AREAS.map((a) => [a, 70]));
+          values[area] = SEVERITY_BANDS[band - 1]!.to;
+          const a = buildAdvice({ values, concern: null, age })!;
+          const text: FirstLookText = {
+            intro: "Hi Asha, this is a first look from kAI. The clinic's dermatologist will confirm it in a detailed review.",
+            doing_well: a.doingWell,
+            needs_attention: a.needsAttention || "No area needs urgent care right now. Keep up your routine so your skin stays this way.",
+            goal: a.goals,
+            avoid: a.caution,
+          };
+          const problems = checkFirstLook(text, [], { underWrinkleAge: age < 35 }).filter((p) => !/needs_attention must use/.test(p));
+          expect(problems, `${area} level ${band} age ${age}`).toEqual([]);
+        }
+      }
+    }
+  });
+});
+
+describe("every area is covered", () => {
+  it("has all six areas", () => {
+    const areas: CautionArea[] = ["active_acne", "acne_scar", "pigmentation", "under_eye", "wrinkles", "sagging_volume"];
+    expect([...CAUTION_AREAS]).toEqual(areas);
+  });
+});

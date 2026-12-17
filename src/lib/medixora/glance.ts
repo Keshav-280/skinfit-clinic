@@ -4,7 +4,8 @@
  */
 import type { ScoreRow } from "@/src/lib/medixora/report";
 import { AREA_TITLES, pickPriorities, priorityLines } from "@/src/lib/report/priorities";
-import { SKIN_CAUTIONS, type CautionArea } from "@/src/lib/report/skinCautions";
+import { cautionFor } from "@/src/lib/report/adviceLibrary";
+import type { CautionArea } from "@/src/lib/report/skinCautions";
 import {
   EARLY_PIGMENTATION_LINE,
   hasEarlyPigmentation,
@@ -58,6 +59,6 @@ export function machineGlance(scores: ScoreRow[], patient: { concern?: unknown; 
     lines.push({ label: "Needs Care", text: `${AREA_TITLES[top]}: the key area to focus on right now.${early}` });
   }
   lines.push({ label: "Weekly Skin Goals", text: PRINT_ROUTINE.join("\n") });
-  if (top) lines.push({ label: "Skin Care Cautions", text: SKIN_CAUTIONS[top] });
+  if (top) lines.push({ label: "Skin Care Cautions", text: cautionFor(top, values[top] ?? 0) });
   return lines;
 }

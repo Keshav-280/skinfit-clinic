@@ -1,7 +1,7 @@
 /**
  * Web-only: loads what the patient may see about a scan that is still waiting for the clinic's
- * review (its front photo, and a short AI-written first look with no scores), and writes that first
- * look in the background. A page never waits for the AI.
+ * review (its front photo, and a short first look with no scores), and writes that first look in
+ * the background from the clinic's advice table. No AI is involved.
  */
 import { and, desc, eq, lt, sql } from "drizzle-orm";
 import { startOfDay } from "date-fns";
@@ -12,32 +12,16 @@ import { patientScanImagePath } from "@/src/lib/patientScanImagePath";
 import type { FaceCaptureRef } from "@/src/lib/resolveScanImageUrl";
 import { scanDisplayResolvedFromRow } from "@/src/lib/resolveScanDisplayScores";
 import { scanImageNextResponse } from "@/src/lib/scanImageHttpResponse";
-import {
-  aiReview,
-  feedbackBrief,
-  runVerified,
-  temperatureFor,
-  verifiedClient,
-  writerModel,
-} from "@/src/lib/aiVerified";
-import { KAI_REPORT_HOUSE_RULES } from "@/src/lib/report/houseRules";
-import { pickPriorities, priorityLines } from "@/src/lib/report/priorities";
-import { SKIN_CAUTIONS, type CautionArea } from "@/src/lib/report/skinCautions";
+import { buildAdvice } from "@/src/lib/report/adviceLibrary";
+import { priorityLines } from "@/src/lib/report/priorities";
 import { ensureScanReviewSchema } from "@/src/lib/scanReview/hold";
 import type { PendingScan } from "@/src/lib/scanReview/publish";
 import { posePhotos } from "@/src/lib/scanReview/review";
 import {
-  checkFirstLook,
   hasEarlyPigmentation,
-  withFixedWording,
   hasYoungUnderEyeConcern,
-  FIRST_LOOK_REVIEW_RULES,
   isFirstLookText,
-  isUnderWrinkleAge,
-  WRINKLE_CONCERN_AGE,
-  WRINKLE_WORDS,
-  standingsFromValues,
-  type AreaStanding,
+  withFixedWording,
   type FirstLookText,
 } from "@/src/lib/scanReview/firstLookRules";
 
@@ -115,136 +99,49 @@ function valuesOf(pending: PendingScan): Record<string, number> {
   return values;
 }
 
-const WRITER_RULES = `You write the "first look" a patient of SkinFit Wellness, a dermatology clinic in India, reads in the app while their scan waits for the clinic's dermatologist to review it. You speak as kAI, a warm, plain-spoken clinic coordinator talking to one person.
-
-Return ONLY JSON with exactly these fields (strings, except goals):
-- intro: one or two short sentences. Say this is a first look from kAI and that the clinic's dermatologist will confirm it in a detailed review. Use the patient's first name only if given.
-- doing_well: one sentence naming one or both areas listed as "looks good", worded as "... is an area of strength in your skin" or "... concerns are minimal in your current scan".
-- needs_attention: one sentence naming one or both areas listed as "needs care", worded as "... is your biggest opportunity right now" or "... is the key area to focus on right now". Calm, never alarming.
-- goals: a JSON array of 3 or 4 strings, the weekly skin goals. Each is one sentence of 8 to 28 words: one concrete thing to do this week, how often or when, and why it may help THIS patient's areas. Choose them from the SKIN KNOWLEDGE given, matched to the areas that need care (including dark spots or the under-eye area if listed under also_help) and to their skin type. No two lines about the same habit, and no empty advice such as "keep a routine". Cleanser, toner, moisturiser and sunscreen may be named as kinds of product.
-- avoid: one sentence with one everyday thing to go easy on this week for those areas.
-
-Hard rules: NO numbers or digits, no scores, grades, percentages or the words "score" and "points". Never compare with earlier scans or mention change. Mention only the six areas given in the DATA, using these words: breakouts, acne marks, dark spots, under-eye area, fine lines, firmness. Never name a medicine, ingredient, brand, treatment, device or any medical condition. Never say a cause. No exclamation marks, no emojis, no dashes. Plain English that a school child understands, short sentences, each field ends with a full stop. The reader must never wonder whether something is good or bad: say "looks good" or "needs care". Never write "strong", "strongest", "weak" or "weakest" ("an area of strength" is allowed): readers take "strongest" to mean the worst. Where a line says a habit helps the skin, use "may" or "helps to".`;
-
-const UNDER_AGE_RULE = `This patient is under ${WRINKLE_CONCERN_AGE}. Never present wrinkles or fine lines as a problem, something to watch or something to care for, in any field. You may only mention them in doing_well, as a strength (very few fine lines, smooth skin).`;
-
-const NO_PIGMENTATION_RULE = `Do not mention dark spots, pigmentation or uneven tone in any field. The clinic writes that part itself.`;
-
-const NO_UNDER_EYE_RULE = `Do not mention the under-eye area or dark circles in any field. The clinic writes that part itself.`;
-
-/** The clinic's own notes on Indian skin, already used by the full report. No web search for patient advice. */
-const SKIN_KNOWLEDGE = KAI_REPORT_HOUSE_RULES.slice(
-  KAI_REPORT_HOUSE_RULES.indexOf("INDIAN SKIN AND CONCERN KNOWLEDGE"),
-  KAI_REPORT_HOUSE_RULES.indexOf("IN-CLINIC TREATMENT OPTIONS")
-);
-
-/** The caution follows the patient's first priority, from the clinic's own list. */
-function withCaution(text: FirstLookText, priorities: CautionArea[]): FirstLookText {
-  return priorities[0] ? { ...text, avoid: SKIN_CAUTIONS[priorities[0]] } : text;
-}
+/** The same short note for every patient: only the first name changes. */
+const firstLookIntro = (firstName: string | null) =>
+  `${firstName ? `Hi ${firstName}, this` : "This"} is a first look from kAI. The clinic's dermatologist will confirm it in a detailed review.`;
 
 const inFlight = new Map<string, Promise<boolean>>();
 const attempts = new Map<string, number>();
 const MAX_BUILDS_PER_REVIEW = 3;
 
+/**
+ * The first look is chosen by code from the clinic's advice table, never written by the AI, so the
+ * same results always read the same and it is ready the moment the scan has been read.
+ */
 async function writeFirstLook(userId: string, review: PendingRow): Promise<boolean> {
-  const client = verifiedClient();
-  if (!client || !review.pending) return false;
+  if (!review.pending) return false;
   const user = await db.query.users.findFirst({
     where: eq(users.id, userId),
-    columns: { name: true, age: true, skinType: true, primaryConcern: true },
+    columns: { name: true, age: true, primaryConcern: true },
   });
-  const underWrinkleAge = isUnderWrinkleAge(user?.age);
   const values = valuesOf(review.pending);
+  if (Object.keys(values).length < 3) return false;
   const earlyPigmentation = hasEarlyPigmentation(user?.age, values.pigmentation);
   const youngUnderEye = hasYoungUnderEyeConcern(user?.age, values.under_eye);
-  const priorities = pickPriorities(values, user?.primaryConcern, underWrinkleAge ? ["wrinkles"] : []);
-  // The first priority is what the AI writes about as needing care.
-  const ranking = priorities[0]
-    ? { ...values, [priorities[0]]: Math.min(...Object.values(values)) - 1 }
-    : values;
-  const standings = standingsFromValues(ranking, { underWrinkleAge, earlyPigmentation, youngUnderEye });
-  if (standings.length === 0) return false;
-  const concern = user?.primaryConcern ?? null;
-  const firstName = user?.name?.trim().split(/\s+/)[0] ?? "";
-  const data = {
-    first_name: /^[\p{L}'-]{1,24}$/u.test(firstName) ? firstName : null,
-    skin_type: user?.skinType ?? null,
-    patient_main_concern: underWrinkleAge && concern && WRINKLE_WORDS.test(concern) ? null : concern,
-    wrinkles_are_never_a_problem: underWrinkleAge,
-    also_help: [earlyPigmentation ? "dark spots" : "", youngUnderEye ? "under-eye area" : ""].filter(Boolean),
-    areas: standings.map((s) => ({
-      area: s.words,
-      standing:
-        s.standing === "strongest" ? "looks good" : s.standing === "needs the most care" ? "needs care" : "in between",
-    })),
-  };
-
-  const model = writerModel();
-  const result = await runVerified<FirstLookText>({
-    name: "first-look",
-    generate: async (feedback) => {
-      try {
-        const completion = await client.chat.completions.create(
-          {
-            model,
-            ...temperatureFor(model, 0.5),
-            response_format: { type: "json_object" },
-            messages: [
-              {
-                role: "system",
-                content: [
-                  WRITER_RULES,
-                  underWrinkleAge ? UNDER_AGE_RULE : "",
-                  earlyPigmentation ? NO_PIGMENTATION_RULE : "",
-                  youngUnderEye ? NO_UNDER_EYE_RULE : "",
-                ]
-                  .filter(Boolean)
-                  .join("\n\n"),
-              },
-              {
-                role: "user",
-                content: `SKIN KNOWLEDGE (background only, never quote it):\n${SKIN_KNOWLEDGE}\n\nDATA:\n${JSON.stringify(data)}${feedback ? `\n\n${feedbackBrief(feedback)}` : ""}`,
-              },
-            ],
-          },
-          { timeout: 90_000 }
-        );
-        const raw = JSON.parse(completion.choices[0]?.message?.content ?? "") as Record<string, unknown>;
-        const goals = Array.isArray(raw.goals) ? raw.goals.filter((g): g is string => typeof g === "string") : [];
-        const parsed: unknown = { ...raw, goal: goals.map((g) => g.replace(/\s+/g, " ").trim()).join("\n") };
-        return isFirstLookText(parsed)
-          ? {
-              intro: parsed.intro.trim(),
-              doing_well: parsed.doing_well.trim(),
-              needs_attention: parsed.needs_attention.trim(),
-              goal: parsed.goal.trim(),
-              avoid: parsed.avoid.trim(),
-            }
-          : null;
-      } catch {
-        return null;
-      }
-    },
-    review: (candidate) =>
-      aiReview({
-        kind: "first look while the scan is under review",
-        data,
-        candidate,
-        rules: FIRST_LOOK_REVIEW_RULES,
-        softRules: [5, 6],
-      }),
-    codeCheck: (candidate) => checkFirstLook(candidate, standings, { underWrinkleAge, earlyPigmentation, youngUnderEye }),
+  const advice = buildAdvice({
+    values,
+    concern: user?.primaryConcern,
+    age: user?.age,
+    // These two have the clinic's own fixed wording, added below.
+    fixedAreas: [...(earlyPigmentation ? (["pigmentation"] as const) : []), ...(youngUnderEye ? (["under_eye"] as const) : [])],
   });
-  if (!result) return false;
-
+  if (!advice) return false;
+  const firstName = user?.name?.trim().split(/\s+/)[0] ?? "";
+  const text: FirstLookText = {
+    intro: firstLookIntro(/^[\p{L}'-]{1,24}$/u.test(firstName) ? firstName : null),
+    doing_well: advice.doingWell,
+    needs_attention: advice.needsAttention,
+    goal: advice.goals,
+    avoid: advice.caution,
+  };
   await db.execute(
-    sql`UPDATE scan_reviews SET first_look = ${JSON.stringify(
-          {
-            ...withFixedWording(withCaution(result, priorities), { earlyPigmentation, youngUnderEye }),
-            priorities: priorityLines(priorities),
-          }
-        )}::jsonb
+    sql`UPDATE scan_reviews SET first_look = ${JSON.stringify({
+          ...withFixedWording(text, { earlyPigmentation, youngUnderEye }),
+          priorities: priorityLines(advice.priorities),
+        })}::jsonb
         WHERE id = ${review.id} AND status IN ('pending', 'publishing')`
   );
   return true;

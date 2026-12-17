@@ -1478,7 +1478,7 @@
       "checks": [
         { "type": "present", "file": "public/skin-review-tool.html", "pattern": "give a good wrinkle score" },
         { "type": "present", "file": "src/lib/scanReview/firstLookRules.ts", "pattern": "WRINKLE_CONCERN_AGE = 35" },
-        { "type": "present", "file": "src/lib/scanReview/firstLook.ts", "pattern": "underWrinkleAge" },
+        { "type": "present", "file": "src/lib/report/adviceLibrary.ts", "pattern": "young \\? \\[\"wrinkles\"\\]" },
         { "type": "manual", "how": "After deploy: open a waiting scan of a patient under 35 in /skin-review and see the note in the Wrinkles card; open one of a patient 35 or older and see no note. Read the under-35 patient's first look: no wrinkle or fine line mention except as a strength." }
       ]
     },
@@ -1541,7 +1541,7 @@
       "checks": [
         { "type": "present", "file": "src/lib/scanReview/firstLookRules.ts", "pattern": "biggest opportunity" },
         { "type": "present", "file": "src/lib/scanReview/firstLookRules.ts", "pattern": "ROUTINE_FALLBACK" },
-        { "type": "present", "file": "src/lib/scanReview/firstLook.ts", "pattern": "SKIN_KNOWLEDGE" },
+        { "type": "present", "file": "src/lib/report/adviceLibrary.ts", "pattern": "export const ADVICE" },
         { "type": "present", "file": "components/report/ReportSummaryCard.tsx", "pattern": "whitespace-pre-line" },
         { "type": "manual", "how": "After deploy: a new first look shows 3 or 4 weekly goal lines that fit that patient's weak areas, and the two clear phrases." }
       ]
@@ -1553,7 +1553,7 @@
       "checks": [
         { "type": "present", "file": "components/report/UpdateKaiScanReport.tsx", "pattern": "100 is the best and 1 is the lowest" },
         { "type": "present", "file": "src/lib/report/skinCautions.ts", "pattern": "export function majorConcern" },
-        { "type": "present", "file": "src/lib/scanReview/firstLook.ts", "pattern": "withCaution" },
+        { "type": "present", "file": "src/lib/report/adviceLibrary.ts", "pattern": "export const cautionFor" },
         { "type": "present", "file": "src/lib/medixora/store.ts", "pattern": "front_photo_path" },
         { "type": "manual", "how": "After deploy: save two Medixora scans from different days for a test patient; the second PDF ends with a Then and now page of the two machine photos. A phone report's slider still shows only phone photos." }
       ]
@@ -1610,6 +1610,33 @@
         { "type": "present", "file": "app/api/ai/chat/route.ts", "pattern": "profileLine: chatProfileLine\\(user\\)" },
         { "type": "present", "file": "src/lib/chatProfileLine.ts", "pattern": "never ask for these again" },
         { "type": "manual", "how": "After deploy, with an account that filled the form: ask the chat for a routine; it uses the age and does not ask for it." }
+      ]
+    },
+    {
+      "id": "ADVICE-TABLE-AND-FROZEN-REPORT",
+      "title": "Advice in the report glance and the first look comes from one clinic advice table (6 areas x 5 levels), not from the AI, so the same results always read the same; the lines the code works out are saved with the report and never change after release",
+      "source": "Founder, 17 December 2026: two people with the same concern must not get different advice, and a saved report must not change",
+      "checks": [
+        { "type": "present", "file": "src/lib/report/adviceLibrary.ts", "pattern": "export const ADVICE" },
+        { "type": "present", "file": "src/lib/report/adviceLibrary.ts", "pattern": "export function buildAdvice" },
+        { "type": "present", "file": "src/lib/report/reportGlance.ts", "pattern": "buildAdvice" },
+        { "type": "present", "file": "src/lib/scanReview/firstLook.ts", "pattern": "buildAdvice" },
+        { "type": "absent", "paths": ["src/lib/scanReview/firstLook.ts"], "pattern": "runVerified|chat\\.completions" },
+        { "type": "present", "file": "src/lib/report/generateAndPersistKaiReport.ts", "pattern": "computeFrozenLines" },
+        { "type": "present", "file": "app/dashboard/scans/[scanId]/report/page.tsx", "pattern": "frozenLinesFor" },
+        { "type": "manual", "how": "After deploy: open an old report, then change the profile age or main concern; the report's priorities, goals, cautions and skin type stay the same. Two test patients with the same marks read the same goals." }
+      ]
+    },
+    {
+      "id": "WEEK-MOVE-SCORE-RED",
+      "title": "An update report opens with what moved, written by code: 'Your breakout score dipped this week, from 75 to 72.' in red for a drop and green for a rise, always saying score, never the AI's wording about pimples",
+      "source": "Founder, 17 December 2026: 'breakouts dipped from 75 to 72' read as a count of pimples",
+      "checks": [
+        { "type": "present", "file": "src/lib/report/weekMove.ts", "pattern": "dipped this week, from" },
+        { "type": "present", "file": "components/report/ReportSummaryCard.tsx", "pattern": "#C62828" },
+        { "type": "present", "file": "src/lib/report/kaiReportPdf.ts", "pattern": "setTextColor\\(198, 40, 40\\)" },
+        { "type": "present", "file": "app/dashboard/scans/[scanId]/report/page.tsx", "pattern": "weekMove" },
+        { "type": "manual", "how": "After deploy: open an update report where a score dropped; the first lines read 'Hi <name>.' then a red 'Your <area> score dipped this week, from N to M.' The PDF shows the same line in red." }
       ]
     },
     {

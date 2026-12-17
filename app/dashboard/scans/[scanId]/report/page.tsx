@@ -50,6 +50,9 @@ import {
 import { scheduleReportGeneration } from "../../../../../src/lib/report/reportGenerationQueue";
 import { buildGlance } from "../../../../../src/lib/report/reportGlance";
 import { skinTypeCode } from "../../../../../src/lib/report/priorities";
+import { weekMove } from "../../../../../src/lib/report/weekMove";
+import { captureQualityForReport, captureStateOf } from "../../../../../src/lib/captureMeta";
+import { frozenLinesFor } from "../../../../../src/lib/report/freezeReportLines";
 import { readZoomMarks } from "../../../../../src/lib/report/markZoom";
 import { readKaiReportSnapshot } from "../../../../../src/lib/report/kaiReportSnapshot";
 import {
@@ -338,6 +341,18 @@ export default async function KaiScanReportPage({
       wellness,
     });
 
+    // Saved with the report: a later change to the profile never rewrites it.
+    const frozen = await frozenLinesFor({
+      userId,
+      scanId: row.id,
+      cached: cachedInitial,
+      llm,
+      scores: row.scores,
+      concern: user.primaryConcern,
+      age: user.age,
+      acneScarScore: paramRows.find((r) => r.key === "acne_scars")?.score100,
+    });
+
     const markerCount = Math.max(parameters.length, 1);
     const grade = String(gradeInfo.score100);
     const position = gradeInfo.position;
@@ -347,7 +362,7 @@ export default async function KaiScanReportPage({
       <ClinicReviewNote scores={row.scores} />
       <InitialKaiScanReport
         aiPending={!llm}
-        skinType={skinTypeCode(paramRows.find((r) => r.key === "acne_scars")?.score100, user.age)}
+        skinType={frozen ? frozen.skinType : skinTypeCode(paramRows.find((r) => r.key === "acne_scars")?.score100, user.age)}
         scanId={row.id}
         grade={grade}
         headline={headline}
@@ -355,7 +370,7 @@ export default async function KaiScanReportPage({
         position={position}
         subtitle={`${markerCount} marker${markerCount === 1 ? "" : "s"} mapped`}
         synthesis={synthesis}
-        glance={buildGlance({ llm, scores: row.scores, concern: user.primaryConcern, age: user.age })}
+        glance={frozen ? frozen.glance : buildGlance({ llm, scores: row.scores, concern: user.primaryConcern, age: user.age })}
         baselineBody={`${markerCount} marker${markerCount === 1 ? "" : "s"} ${markerCount === 1 ? "is" : "are"} now fixed against this capture. Next week’s scan measures the same points. Stability in week one is a good result - it means your starting point held.`}
         actions={actions}
         parameters={parameters}
@@ -481,6 +496,28 @@ export default async function KaiScanReportPage({
   const weekRecap = weekRecapFromWellness(wellness);
   const weekHighlight = llm?.week_recap?.highlight?.trim() || "";
 
+  // What moved since the last scan, in code: always "score", always both numbers.
+  const weekMoveLine = weekMove({
+    current: paramRows,
+    previous: prevParamRows,
+    comparable: captureStateOf(captureQualityForReport(row.scores)) === "comparable",
+    skip: typeof user.age === "number" && user.age < 35 ? ["wrinkles"] : [],
+  });
+  const firstName = user.name?.split(/\s+/)[0];
+  // Saved with the report: a later change to the profile never rewrites it.
+  const frozen = await frozenLinesFor({
+    userId,
+    scanId: row.id,
+    cached: cachedUpdate,
+    llm,
+    scores: row.scores,
+    concern: user.primaryConcern,
+    age: user.age,
+    acneScarScore: paramRows.find((r) => r.key === "acne_scars")?.score100,
+    firstName,
+    move: weekMoveLine,
+  });
+
   const actions = coalesceFocusActions({
     llmActions: llm?.actions,
     rows: paramRows,
@@ -534,7 +571,7 @@ export default async function KaiScanReportPage({
     <>
     <ClinicReviewNote scores={row.scores} />
     <UpdateKaiScanReport
-      skinType={skinTypeCode(paramRows.find((r) => r.key === "acne_scars")?.score100, user.age)}
+      skinType={frozen ? frozen.skinType : skinTypeCode(paramRows.find((r) => r.key === "acne_scars")?.score100, user.age)}
       scanId={row.id}
       grade={score100}
       headline={headline}
@@ -575,7 +612,7 @@ export default async function KaiScanReportPage({
         texture: metrics.texture,
       })}
       parameters={paramRows.map((r) => ({ ...r, finding: aiFindings.get(r.key) ?? "" }))}
-      glance={buildGlance({ llm, scores: row.scores, concern: user.primaryConcern, age: user.age })}
+      glance={frozen ? frozen.glance : buildGlance({ llm, scores: row.scores, concern: user.primaryConcern, age: user.age, move: weekMoveLine, firstName })}
       movementGroups={movementGroups}
       attributionCards={attributionCards}
       weekRecap={weekRecap}

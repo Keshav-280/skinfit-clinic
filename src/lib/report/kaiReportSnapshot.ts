@@ -2,6 +2,8 @@ import { and, eq } from "drizzle-orm";
 import { db as defaultDb } from "@/src/db/client";
 import type { AppDatabase } from "@/src/db/database-types";
 import { scans } from "@/src/db/schema";
+import type { SkinTypeCode } from "@/src/lib/report/priorities";
+import type { ReportGlance } from "@/src/lib/report/reportGlance";
 import type {
   GeneratedInitialReport,
   GeneratedUpdateReport,
@@ -15,7 +17,15 @@ export type KaiReportKind = "initial" | "update";
  */
 export const KAI_REPORT_SCORE_SCALE = 100;
 
+/**
+ * The lines the code works out from the staff scores and the profile (priorities, goals, cautions,
+ * skin type). Saved with the report so a later change to the profile never rewrites a released report.
+ */
+export type FrozenReportLines = { glance: ReportGlance | null; skinType: SkinTypeCode | null };
+
 export type KaiReportSnapshot = {
+  /** Saved once, when the report was written or first opened after staff scored it. */
+  frozen?: FrozenReportLines;
   /** True when saved under an older comparison rule: still shown, and rebuilt in the background. */
   stale?: boolean;
   kind: KaiReportKind;
@@ -46,6 +56,7 @@ export function readKaiReportSnapshot(
   if (stale && !opts?.allowStale) return null;
   return {
     stale,
+    frozen: isRecord(raw.frozen) ? (raw.frozen as FrozenReportLines) : undefined,
     kind: raw.kind,
     generatedAt:
       typeof raw.generatedAt === "string" ? raw.generatedAt : new Date().toISOString(),
@@ -70,6 +81,27 @@ export async function writeKaiReportSnapshot(
     scoreScale: KAI_REPORT_SCORE_SCALE,
     comparison: "last_scan_only",
   };
+  await database
+    .update(scans)
+    .set({ scores: current })
+    .where(and(eq(scans.id, scanId), eq(scans.userId, userId)));
+}
+
+/** Saves the frozen lines on a report that has none yet. Never overwrites lines already saved. */
+export async function freezeKaiReportLines(
+  userId: string,
+  scanId: number,
+  frozen: FrozenReportLines,
+  database: AppDatabase = defaultDb
+): Promise<void> {
+  const row = await database.query.scans.findFirst({
+    where: and(eq(scans.id, scanId), eq(scans.userId, userId)),
+    columns: { scores: true },
+  });
+  const current: Record<string, unknown> = isRecord(row?.scores) ? { ...row.scores } : {};
+  const snapshot = current.kaiReportSnapshot;
+  if (!isRecord(snapshot) || isRecord(snapshot.frozen)) return;
+  current.kaiReportSnapshot = { ...snapshot, frozen };
   await database
     .update(scans)
     .set({ scores: current })

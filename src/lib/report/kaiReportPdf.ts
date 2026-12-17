@@ -33,7 +33,7 @@ export type KaiReportPdfData = {
   primary: { label: string; href: string };
   secondary: { label: string; href: string };
   /** The labelled summary shown at the top of the web report. */
-  glance?: { intro: string; lines: Array<{ label: string; text: string }> } | null;
+  glance?: { intro: string; move?: { text: string; tone: "down" | "up" | "steady"; note?: string } | null; lines: Array<{ label: string; text: string }> } | null;
   // initial
   takeaway?: string;
   // update
@@ -633,11 +633,14 @@ function drawGlance(d: Doc, glance: NonNullable<KaiReportPdfData["glance"]>) {
   const lh = lineMm(size, 1.4);
   const inner = CW - 10;
   const intro = glance.intro ? d.wrap(glance.intro, inner, 10.5, "bold") : [];
+  const move = glance.move ? d.wrap(glance.move.text, inner, 10.5, "bold") : [];
+  const moveNote = glance.move?.note ? d.wrap(glance.move.note, inner, 9.5, "normal") : [];
   const rows = glance.lines.map((l) => ({ label: l.label, lines: d.wrap(l.text, inner, size) }));
   const h =
     10 +
-    intro.length * lineMm(10.5, 1.4) +
-    (intro.length ? 2 : 0) +
+    (intro.length + move.length) * lineMm(10.5, 1.4) +
+    moveNote.length * lineMm(9.5, 1.4) +
+    (intro.length || move.length ? 2 : 0) +
     rows.reduce((sum, r) => sum + 4.5 + r.lines.length * lh + 2, 0);
   d.ensure(Math.min(h, 90));
   d.fill(C.cream);
@@ -652,8 +655,25 @@ function drawGlance(d: Doc, glance: NonNullable<KaiReportPdfData["glance"]>) {
       d.pdf.text(line, M + 5, yy);
       yy += lineMm(10.5, 1.4);
     }
-    yy += 2;
   }
+  if (move.length) {
+    d.font("bold", 10.5);
+    const tone = glance.move?.tone;
+    if (tone === "down") d.pdf.setTextColor(198, 40, 40);
+    else if (tone === "up") d.pdf.setTextColor(46, 125, 50);
+    else d.color(C.ink);
+    for (const line of move) {
+      d.pdf.text(line, M + 5, yy);
+      yy += lineMm(10.5, 1.4);
+    }
+    d.font("normal", 9.5);
+    d.color(C.ink);
+    for (const line of moveNote) {
+      d.pdf.text(line, M + 5, yy);
+      yy += lineMm(9.5, 1.4);
+    }
+  }
+  if (intro.length || move.length) yy += 2;
   for (const row of rows) {
     d.font("bold", 7);
     d.color(C.muted);

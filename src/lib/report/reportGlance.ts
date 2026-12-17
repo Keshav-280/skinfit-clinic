@@ -1,12 +1,21 @@
 /**
- * The labelled summary at the top of a report. Every sentence is the AI's own checked text; the
- * only value added here is "Focus Areas", read from the staff marks. Pure module.
+ * The labelled summary at the top of a report. The greeting is the AI's own checked text. When the
+ * clinic's staff have scored the scan, every advice line comes from the clinic's advice table
+ * (adviceLibrary.ts), so the same results always read the same. Without staff scores the AI's
+ * own lines are shown, as before. Pure module.
  */
 import type { GeneratedGlance } from "@/src/lib/report/generateReportContent";
+import type { WeekMove } from "@/src/lib/report/weekMove";
+import { buildAdvice } from "@/src/lib/report/adviceLibrary";
 import { pickPriorities, priorityLines } from "@/src/lib/report/priorities";
 import { SKIN_CAUTIONS, type CautionArea } from "@/src/lib/report/skinCautions";
 
-export type ReportGlance = { intro: string; lines: Array<{ label: string; text: string }> };
+export type ReportGlance = {
+  intro: string;
+  /** What changed since the last scan, built by code; shown in red for a drop, green for a rise. */
+  move?: WeekMove | null;
+  lines: Array<{ label: string; text: string }>;
+};
 
 type Llm = {
   summary?: string;
@@ -60,10 +69,39 @@ function staffPriorities(scores: unknown, concern: unknown, age: unknown): Cauti
 const opening = (summary: string) =>
   (summary.trim().match(/[^.!?]+[.!?]+/g) ?? []).slice(0, 2).join("").trim();
 
-export function buildGlance(input: { llm: Llm; scores: unknown; concern?: unknown; age?: unknown }): ReportGlance | null {
+/** The greeting alone: "Hi Asha." */
+const greeting = (firstName: unknown, summary: string) =>
+  typeof firstName === "string" && /^[\p{L}'-]{1,24}$/u.test(firstName.trim())
+    ? `Hi ${firstName.trim()}.`
+    : ((summary.trim().match(/[^.!?]+[.!?]+/) ?? [""])[0]!.match(/^\s*(hi|hello|hey)\b/i) ? opening(summary).split(/(?<=[.!?])\s/)[0]! : "");
+
+export function buildGlance(input: {
+  llm: Llm;
+  scores: unknown;
+  concern?: unknown;
+  age?: unknown;
+  /** Update reports: what moved since the last scan. Undefined means not worked out (the AI's opening is used). */
+  move?: WeekMove | null;
+  firstName?: unknown;
+}): ReportGlance | null {
   const { llm } = input;
-  if (!llm) return null;
-  const goals = (llm.actions ?? [])
+  const staff = (input.scores as { staffReview?: { scores?: Record<string, unknown> } } | null)?.staffReview?.scores;
+  const advice = buildAdvice({ values: staff, concern: input.concern, age: input.age });
+  if (!llm && !advice) return null;
+  const intro = input.move === undefined ? opening(llm?.summary ?? "") : greeting(input.firstName, llm?.summary ?? "");
+  const move = input.move ?? undefined;
+  if (advice) {
+    const entries: Array<[string, string]> = [
+      ["Your Priorities", priorityLines(advice.priorities)],
+      ["What Looks Good", advice.doingWell],
+      ["Areas to Improve", advice.needsAttention],
+      ["Focus Areas", whereLine(input.scores, advice.needsAttention)],
+      ["Weekly Skin Goals", advice.goals],
+      ["Skin Care Cautions", advice.caution],
+    ];
+    return { intro, move, lines: entries.flatMap(([label, text]) => (text.trim() ? [{ label, text: text.trim() }] : [])) };
+  }
+  const goals = (llm?.actions ?? [])
     .slice(0, 4)
     .map((a) => (typeof a === "string" ? a : a?.title ?? "").trim())
     .filter(Boolean)
@@ -71,13 +109,12 @@ export function buildGlance(input: { llm: Llm; scores: unknown; concern?: unknow
   const priorities = staffPriorities(input.scores, input.concern, input.age);
   const entries: Array<[string, string | undefined]> = [
     ["Your Priorities", priorityLines(priorities)],
-    ["What Looks Good", llm.glance?.doing_well],
-    ["Areas to Improve", llm.glance?.needs_attention],
-    ["Focus Areas", whereLine(input.scores, llm.glance?.needs_attention)],
+    ["What Looks Good", llm?.glance?.doing_well],
+    ["Areas to Improve", llm?.glance?.needs_attention],
+    ["Focus Areas", whereLine(input.scores, llm?.glance?.needs_attention)],
     ["Weekly Skin Goals", goals],
-    ["Skin Care Cautions", priorities[0] ? SKIN_CAUTIONS[priorities[0]] : llm.glance?.avoid],
+    ["Skin Care Cautions", priorities[0] ? SKIN_CAUTIONS[priorities[0]] : llm?.glance?.avoid],
   ];
   const lines = entries.flatMap(([label, text]) => (text?.trim() ? [{ label, text: text.trim() }] : []));
-  const intro = opening(llm.summary ?? "");
-  return intro || lines.length ? { intro, lines } : null;
+  return intro || move || lines.length ? { intro, move, lines } : null;
 }

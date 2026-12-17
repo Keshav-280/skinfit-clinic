@@ -1,4 +1,6 @@
 import { AREA_TITLES, pickPriorities } from "@/src/lib/report/priorities";
+import { computeFrozenLines } from "@/src/lib/report/frozenLines";
+import { weekMove } from "@/src/lib/report/weekMove";
 import { clinicMarks } from "@/src/lib/staffReview/reportInput";
 import { comparableScanCondition } from "@/src/lib/staffReview/sql";
 import { and, asc, desc, eq, lt } from "drizzle-orm";
@@ -293,6 +295,25 @@ export async function generateAndPersistKaiReport(
 
   if (!report) return false;
   await writeKaiReportSnapshot(userId, scanId, {
+    // Lines that follow the staff scores and the profile are saved now, so they never change later.
+    frozen:
+      computeFrozenLines({
+        llm: report as Parameters<typeof computeFrozenLines>[0]["llm"],
+        scores: row.scores,
+        concern: user.primaryConcern,
+        age: user.age,
+        acneScarScore: paramRows.find((p) => p.key === "acne_scars")?.score100,
+        firstName: user.name?.split(/\s+/)[0],
+        // Update reports open with what moved since the last scan, worked out by code.
+        move: previous
+          ? weekMove({
+              current: paramRows,
+              previous: buildKaiReportParamRowsFromRag(resolvedFromRow(previous).resolvedRagParamValues),
+              comparable: captureStateOf(captureQualityForReport(row.scores)) === "comparable",
+              skip: typeof user.age === "number" && user.age < 35 ? ["wrinkles"] : [],
+            })
+          : undefined,
+      }) ?? undefined,
     kind,
     generatedAt: new Date().toISOString(),
     aiUnavailable,

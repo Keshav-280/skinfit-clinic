@@ -8,7 +8,7 @@ import { AlertTriangle, ArrowLeft, FileText, QrCode, Trash2 } from "lucide-react
 import { CLINIC } from "@/components/doctor/clinicUi";
 import { MedixoraReportView } from "@/components/medixora/MedixoraReportView";
 import { QrScanner } from "@/components/medixora/QrScanner";
-import type { MedixoraReport } from "@/src/lib/medixora/report";
+import { formatScanDate, type MedixoraReport } from "@/src/lib/medixora/report";
 
 type Patient = {
   id: string;
@@ -244,7 +244,7 @@ export function MedixoraPatient({ patientId }: { patientId: string }) {
               </div>
             </div>
           )}
-          {edits ? <MedixoraReportEditor edits={edits} onChange={setEdits} /> : null}
+          {edits ? <MedixoraReportEditor edits={edits} onChange={setEdits} patientName={patient.name} scanDate={formatScanDate(preview.report.scannedAt)} /> : null}
           <MedixoraReportView patientName={patient.name} report={preview.report} />
         </div>
       ) : null}
