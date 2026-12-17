@@ -13,6 +13,7 @@ import {
   invalidateUserScanDerivedCaches,
 } from "@/src/lib/infra";
 import { getEmailReminderChoice } from "@/src/lib/reminders/emailPrefs";
+import { notifyWhatsApp } from "@/src/lib/whatsapp/notify";
 import { scheduleReportGeneration } from "@/src/lib/report/reportGenerationQueue";
 import { scanDisplayResolvedFromRow } from "@/src/lib/resolveScanDisplayScores";
 import { scanImageNextResponse } from "@/src/lib/scanImageHttpResponse";
@@ -450,6 +451,16 @@ export async function submitStaffReview(opts: {
         html: `<p>Hi ${first.replace(/[<>&"]/g, "")},</p><p>The SkinFit clinic team has reviewed your scan and your report is ready.</p><p><a href="${link}">View your report</a></p><p style="font-size:12px;color:#5B66A1">To stop emails from us, turn them off in your profile.</p>`,
       });
     }
+    // WhatsApp only to people who said yes to it; one message per report, never repeated.
+    await notifyWhatsApp({
+      userId,
+      template: "report_ready",
+      values: {
+        name: user?.name.trim().split(/\s+/)[0] || "there",
+        link: `${publicAppOrigin()}/dashboard/scans/${scanId}/report`,
+      },
+      dedupeKey: `report_ready:${scanId}`,
+    });
   };
   return { scanId, announce };
 }

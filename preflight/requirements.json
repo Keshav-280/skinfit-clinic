@@ -1661,6 +1661,18 @@
       ]
     },
     {
+      "id": "WHATSAPP-META-DIRECT",
+      "title": "WhatsApp notifications go through Meta's Cloud API directly, only to patients who said yes, only with approved utility templates, never twice for the same event, and a WhatsApp failure never breaks publishing a report; messages carry no scores or health details",
+      "source": "Founder, 17 December 2026: use Meta Cloud API directly",
+      "checks": [
+        { "type": "present", "file": "src/lib/whatsapp/cloudApi.ts", "pattern": "graph.facebook.com" },
+        { "type": "present", "file": "src/lib/whatsapp/notifyCore.ts", "pattern": "NO_CONSENT" },
+        { "type": "present", "file": "src/lib/whatsapp/notifyCore.ts", "pattern": "ALREADY_SENT" },
+        { "type": "present", "file": "src/lib/scanReview/review.ts", "pattern": "notifyWhatsApp" },
+        { "type": "manual", "how": "After the Meta setup: opt a test patient in, publish a report for them; one WhatsApp 'report ready' message arrives, once. A patient who did not opt in gets nothing." }
+      ]
+    },
+    {
       "id": "REMINDER-OPT-IN",
       "title": "Weekly reminders go only to patients who said yes in the popup or profile; Sunday 10 am IST; only pending items; says how to stop",
       "source": "25 Nov: 'keep Sunday 10 a.m.', 'don't send the mails to every user... a pop-up... only those users will get the reminders and emails'",
