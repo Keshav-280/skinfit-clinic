@@ -4,7 +4,10 @@ import {
   SEVERITY_BANDS,
   bandOf,
   buildAdvice,
+  GOOD_HEADLINE,
   cautionFor,
+  findingsFor,
+  headlineFor,
   pickGoals,
   type Band,
 } from "@/src/lib/report/adviceLibrary";
@@ -182,5 +185,32 @@ describe("every area is covered", () => {
   it("has all six areas", () => {
     const areas: CautionArea[] = ["active_acne", "acne_scar", "pigmentation", "under_eye", "wrinkles", "sagging_volume"];
     expect([...CAUTION_AREAS]).toEqual(areas);
+  });
+});
+
+describe("headline and the note under each score", () => {
+  it("names the first priority, or says the skin looks good", () => {
+    expect(headlineFor("sagging_volume", 46)).toBe("Firmness is the key area to focus on this week.");
+    expect(headlineFor("active_acne", 30)).toBe("Breakouts are the key area to focus on this week.");
+    expect(headlineFor("under_eye", 55)).toBe("The under-eye area is the key area to focus on this week.");
+    expect(headlineFor("active_acne", 75)).toBe(GOOD_HEADLINE);
+    const a = buildAdvice({ values: { active_acne: 72, acne_scar: 60, pigmentation: 68, under_eye: 70, wrinkles: 90, sagging_volume: 46 }, concern: "acne", age: 32 })!;
+    // The patient's own concern (breakouts) does not lead when another area is clearly lower.
+    expect(a.headline).toBe("Firmness is the key area to focus on this week.");
+  });
+
+  it("writes the same note under a score as the table says for that level", () => {
+    const rows = [
+      { key: "active_acne", score100: 72 },
+      { key: "acne_scars", score100: 30 },
+      { key: "skin_quality", score100: 60 },
+    ];
+    const f = findingsFor(rows, 32);
+    expect(f.active_acne).toBe(ADVICE.active_acne[4].status);
+    expect(f.acne_scars).toBe(ADVICE.acne_scar[2].status);
+    expect(f.skin_quality).toBeUndefined();
+    // Under 35, fine lines read as good whatever the reading.
+    expect(findingsFor([{ key: "wrinkles", score100: 10 }], 29).wrinkles).toBe(ADVICE.wrinkles[5].status);
+    expect(findingsFor([{ key: "wrinkles", score100: 10 }], 40).wrinkles).toBe(ADVICE.wrinkles[1].status);
   });
 });

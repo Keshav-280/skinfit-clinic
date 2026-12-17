@@ -304,7 +304,50 @@ export function pickGoals(order: Array<{ area: CautionArea; score: number }>): s
   return out;
 }
 
+/** How an area is named at the start of a sentence, and whether it takes "is" or "are". */
+export const AREA_PHRASE: Record<CautionArea, { noun: string; verb: "is" | "are" }> = {
+  active_acne: { noun: "Breakouts", verb: "are" },
+  acne_scar: { noun: "Acne marks", verb: "are" },
+  pigmentation: { noun: "Dark spots", verb: "are" },
+  under_eye: { noun: "The under-eye area", verb: "is" },
+  wrinkles: { noun: "Fine lines", verb: "are" },
+  sagging_volume: { noun: "Firmness", verb: "is" },
+};
+
+/** The report's own keys for the six areas, mapped to the table's. */
+export const REPORT_KEY_TO_AREA: Record<string, CautionArea> = {
+  active_acne: "active_acne",
+  acne_scars: "acne_scar",
+  pigmentation: "pigmentation",
+  under_eye: "under_eye",
+  wrinkles: "wrinkles",
+  sagging_volume: "sagging_volume",
+};
+
+export const GOOD_HEADLINE = "Your skin looks good, so keep your routine going.";
+export const headlineFor = (area: CautionArea, score: number): string =>
+  bandOf(score) >= 4
+    ? GOOD_HEADLINE
+    : `${AREA_PHRASE[area].noun} ${AREA_PHRASE[area].verb} the key area to focus on this week.`;
+
+/**
+ * The note under each score: the table's sentence for that area at that level. Areas the table
+ * does not cover get no note. Fine lines read as good below 35, as everywhere else.
+ */
+export function findingsFor(rows: Array<{ key: string; score100: number }>, age: unknown): Record<string, string> {
+  const young = typeof age === "number" && age > 0 && age < WRINKLE_AGE;
+  const out: Record<string, string> = {};
+  for (const r of rows) {
+    const area = REPORT_KEY_TO_AREA[r.key];
+    if (!area || !Number.isFinite(r.score100)) continue;
+    out[r.key] = adviceFor(area, young && area === "wrinkles" ? YOUNG_WRINKLE_VALUE : r.score100).status;
+  }
+  return out;
+}
+
 export type Advice = {
+  /** The report's headline: the first priority, or that the skin looks good. */
+  headline: string;
   /** Top three areas, most important first. */
   priorities: CautionArea[];
   doingWell: string;
@@ -347,6 +390,7 @@ export function buildAdvice(input: AdviceInput): Advice | null {
 
   const lowestBand = bandOf(scoreOf(priorities[0]!));
   return {
+    headline: headlineFor(priorities[0]!, scoreOf(priorities[0]!)),
     priorities,
     doingWell: good.length ? good.map((a) => adviceFor(a, scoreOf(a)).status).join(" ") : NO_STRENGTH,
     needsAttention: care.length

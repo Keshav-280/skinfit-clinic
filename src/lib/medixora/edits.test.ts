@@ -12,7 +12,7 @@ describe("machine scores for the six areas", () => {
   it("writes page one without raising wrinkles under 35", () => {
     const lines = machineGlance(scores, { age: 26, concern: "Pigmentation" });
     const text = (label: string) => lines.find((l) => l.label === label)?.text ?? "";
-    expect(text("Your Priorities")).toBe("1. Dark spots  \u00B7  2. Breakouts  \u00B7  3. Firmness and collagen");
+    expect(lines.some((l) => l.label === "Your Priorities")).toBe(false);
     expect(text("What Looks Good")).toContain("Firmness and collagen");
     expect(text("Needs Care")).toContain("starting stage");
     expect(text("Weekly Skin Goals").split("\n")).toHaveLength(4);

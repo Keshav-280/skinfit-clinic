@@ -3,7 +3,7 @@
  * for page one of the machine report. Pure module.
  */
 import type { ScoreRow } from "@/src/lib/medixora/report";
-import { AREA_TITLES, pickPriorities, priorityLines } from "@/src/lib/report/priorities";
+import { AREA_TITLES, pickPriorities } from "@/src/lib/report/priorities";
 import { cautionFor } from "@/src/lib/report/adviceLibrary";
 import type { CautionArea } from "@/src/lib/report/skinCautions";
 import {
@@ -49,7 +49,6 @@ export function machineGlance(scores: ScoreRow[], patient: { concern?: unknown; 
   const top = priorities[0];
   const best = (Object.entries(values) as [CautionArea, number][]).sort((a, b) => b[1] - a[1])[0];
   const lines: GlanceLine[] = [];
-  if (priorities.length) lines.push({ label: "Your Priorities", text: priorityLines(priorities).replace(/\n/g, "  \u00B7  ") });
   // Only praise an area the machine itself rates as good.
   if (best && best[1] >= 60 && best[0] !== top) {
     lines.push({ label: "What Looks Good", text: `${AREA_TITLES[best[0]]}: an area of strength in your skin.` });

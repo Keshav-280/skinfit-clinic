@@ -262,7 +262,6 @@ Reply with ONLY JSON: {"issues": [{"rule": 1-6, "quote": "exact words copied fro
 export function firstLookGlance(text: FirstLookText | null | undefined): ReportGlance | null {
   if (!text) return null;
   const entries: Array<[string, string]> = [
-    ["Your Priorities", text.priorities ?? ""],
     ["What Looks Good", text.doing_well],
     ["Areas to Improve", text.needs_attention],
     ["Weekly Skin Goals", text.goal],

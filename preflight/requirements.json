@@ -903,13 +903,13 @@
     },
     {
       "id": "AREA-NOTES-FROM-AI",
-      "title": "The note under each skin area is written by the AI (focus area plus biggest movers, at most three); areas without an AI note show no note, never a fixed sentence",
-      "source": "Open items #4 and 'no text from code'",
+      "title": "The note under each skin area is the clinic's advice-table sentence for that area and level, chosen by code (replaces the earlier AI-written notes, by the founder on 17 December 2026); areas the table does not cover show no note",
+      "source": "Open items #4; superseded 17 December 2026: the AI copied a breakout example and contradicted the priorities",
       "checks": [
         {
           "type": "present",
           "file": "app/dashboard/scans/[scanId]/report/page.tsx",
-          "pattern": "aiFindings"
+          "pattern": "findingsFor"
         },
         {
           "type": "absent",
@@ -1567,7 +1567,7 @@
         { "type": "present", "file": "components/report/SkinProfileCards.tsx", "pattern": "SkinRadarCard" },
         { "type": "present", "file": "components/report/UpdateKaiScanReport.tsx", "pattern": "SkinTypeCard" },
         { "type": "present", "file": "src/lib/kaiReportMapping.ts", "pattern": "Sagging & collagen" },
-        { "type": "manual", "how": "After deploy: open a reviewed report on a phone: skin type, web graph with six labelled scores that are not cut off, Your Priorities with three lines, and the same in the PDF." }
+        { "type": "manual", "how": "After deploy: open a reviewed report on a phone: skin type, web graph with six labelled scores that are not cut off, and the same in the PDF. (The At a glance card no longer has a Your Priorities line, by the founder, 17 December 2026.)" }
       ]
     },
     {
@@ -1637,6 +1637,18 @@
         { "type": "present", "file": "src/lib/report/kaiReportPdf.ts", "pattern": "setTextColor\\(198, 40, 40\\)" },
         { "type": "present", "file": "app/dashboard/scans/[scanId]/report/page.tsx", "pattern": "weekMove" },
         { "type": "manual", "how": "After deploy: open an update report where a score dropped; the first lines read 'Hi <name>.' then a red 'Your <area> score dipped this week, from N to M.' The PDF shows the same line in red." }
+      ]
+    },
+    {
+      "id": "CODE-HEADLINE-AND-SCORE-NOTES",
+      "title": "The report headline and the note under each score are chosen by code from the advice table and the staff scores (the first priority, or that the skin looks good), saved with the report, and never written by the AI",
+      "source": "Founder, 17 December 2026: the AI copied a breakout example into a report where firmness was the lowest area",
+      "checks": [
+        { "type": "present", "file": "src/lib/report/adviceLibrary.ts", "pattern": "export function findingsFor" },
+        { "type": "present", "file": "src/lib/report/adviceLibrary.ts", "pattern": "export const headlineFor" },
+        { "type": "present", "file": "app/dashboard/scans/[scanId]/report/page.tsx", "pattern": "findingsFor\\(paramRows" },
+        { "type": "absent", "paths": ["app/dashboard/scans/[scanId]/report/page.tsx"], "pattern": "aiFindings" },
+        { "type": "manual", "how": "After deploy: open a reviewed report. The headline names the lowest area (or says the skin looks good), the same area as Areas to Improve; each score has the table's sentence for its level, not AI wording." }
       ]
     },
     {

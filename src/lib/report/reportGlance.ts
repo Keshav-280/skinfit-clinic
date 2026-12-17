@@ -7,7 +7,7 @@
 import type { GeneratedGlance } from "@/src/lib/report/generateReportContent";
 import type { WeekMove } from "@/src/lib/report/weekMove";
 import { buildAdvice } from "@/src/lib/report/adviceLibrary";
-import { pickPriorities, priorityLines } from "@/src/lib/report/priorities";
+import { pickPriorities } from "@/src/lib/report/priorities";
 import { SKIN_CAUTIONS, type CautionArea } from "@/src/lib/report/skinCautions";
 
 export type ReportGlance = {
@@ -92,7 +92,6 @@ export function buildGlance(input: {
   const move = input.move ?? undefined;
   if (advice) {
     const entries: Array<[string, string]> = [
-      ["Your Priorities", priorityLines(advice.priorities)],
       ["What Looks Good", advice.doingWell],
       ["Areas to Improve", advice.needsAttention],
       ["Focus Areas", whereLine(input.scores, advice.needsAttention)],
@@ -108,7 +107,6 @@ export function buildGlance(input: {
     .join("\n");
   const priorities = staffPriorities(input.scores, input.concern, input.age);
   const entries: Array<[string, string | undefined]> = [
-    ["Your Priorities", priorityLines(priorities)],
     ["What Looks Good", llm?.glance?.doing_well],
     ["Areas to Improve", llm?.glance?.needs_attention],
     ["Focus Areas", whereLine(input.scores, llm?.glance?.needs_attention)],

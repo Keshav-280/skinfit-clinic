@@ -303,6 +303,7 @@ export async function generateAndPersistKaiReport(
         concern: user.primaryConcern,
         age: user.age,
         acneScarScore: paramRows.find((p) => p.key === "acne_scars")?.score100,
+        paramRows,
         firstName: user.name?.split(/\s+/)[0],
         // Update reports open with what moved since the last scan, worked out by code.
         move: previous

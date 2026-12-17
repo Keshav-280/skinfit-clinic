@@ -21,7 +21,14 @@ export const KAI_REPORT_SCORE_SCALE = 100;
  * The lines the code works out from the staff scores and the profile (priorities, goals, cautions,
  * skin type). Saved with the report so a later change to the profile never rewrites a released report.
  */
-export type FrozenReportLines = { glance: ReportGlance | null; skinType: SkinTypeCode | null };
+export type FrozenReportLines = {
+  glance: ReportGlance | null;
+  skinType: SkinTypeCode | null;
+  /** The report's headline, chosen by code from the staff scores. */
+  headline?: string;
+  /** The note under each score, by report key. */
+  findings?: Record<string, string>;
+};
 
 export type KaiReportSnapshot = {
   /** Saved once, when the report was written or first opened after staff scored it. */
@@ -87,7 +94,13 @@ export async function writeKaiReportSnapshot(
     .where(and(eq(scans.id, scanId), eq(scans.userId, userId)));
 }
 
-/** Saves the frozen lines on a report that has none yet. Never overwrites lines already saved. */
+/** What is already saved wins over what was just worked out; only missing pieces are filled in. */
+export function mergeFrozen(saved: FrozenReportLines | undefined, fresh: FrozenReportLines): FrozenReportLines {
+  const kept = Object.fromEntries(Object.entries(saved ?? {}).filter(([, v]) => v !== undefined));
+  return { ...fresh, ...kept };
+}
+
+/** Saves the frozen lines on a report, filling in only what an earlier save left out. */
 export async function freezeKaiReportLines(
   userId: string,
   scanId: number,
@@ -100,8 +113,10 @@ export async function freezeKaiReportLines(
   });
   const current: Record<string, unknown> = isRecord(row?.scores) ? { ...row.scores } : {};
   const snapshot = current.kaiReportSnapshot;
-  if (!isRecord(snapshot) || isRecord(snapshot.frozen)) return;
-  current.kaiReportSnapshot = { ...snapshot, frozen };
+  if (!isRecord(snapshot)) return;
+  const saved = isRecord(snapshot.frozen) ? (snapshot.frozen as FrozenReportLines) : undefined;
+  if (saved?.headline && saved.findings) return;
+  current.kaiReportSnapshot = { ...snapshot, frozen: mergeFrozen(saved, frozen) };
   await database
     .update(scans)
     .set({ scores: current })

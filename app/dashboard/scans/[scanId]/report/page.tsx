@@ -52,6 +52,7 @@ import { buildGlance } from "../../../../../src/lib/report/reportGlance";
 import { skinTypeCode } from "../../../../../src/lib/report/priorities";
 import { weekMove } from "../../../../../src/lib/report/weekMove";
 import { captureQualityForReport, captureStateOf } from "../../../../../src/lib/captureMeta";
+import { findingsFor } from "../../../../../src/lib/report/adviceLibrary";
 import { frozenLinesFor } from "../../../../../src/lib/report/freezeReportLines";
 import { readZoomMarks } from "../../../../../src/lib/report/markZoom";
 import { readKaiReportSnapshot } from "../../../../../src/lib/report/kaiReportSnapshot";
@@ -319,15 +320,25 @@ export default async function KaiScanReportPage({
     // Never wait for the AI on page load: show what is saved, build the fresh report in the background.
     if (!llm || cachedInitial?.stale) scheduleReportGeneration(userId, row.id);
 
-    // The note under each skin area is the AI's own. Areas the AI did not write about show no note.
-    const aiFindings = new Map(
-    (llm?.parameters ?? []).flatMap((p) =>
-      p.key && p.finding?.trim() ? [[p.key, p.finding.trim()] as const] : []
-    )
-  );
-    const parameters = paramRows.map((r) => ({ ...r, finding: aiFindings.get(r.key) ?? "" }));
+    // Saved with the report: a later change to the profile never rewrites it.
+    const frozen = await frozenLinesFor({
+      userId,
+      scanId: row.id,
+      cached: cachedInitial,
+      llm,
+      scores: row.scores,
+      concern: user.primaryConcern,
+      age: user.age,
+      acneScarScore: paramRows.find((r) => r.key === "acne_scars")?.score100,
+      paramRows,
+    });
+
+    // The note under each skin area comes from the clinic's advice table, never from the AI.
+    const findings = frozen?.findings ?? findingsFor(paramRows, user.age);
+    const parameters = paramRows.map((r) => ({ ...r, finding: findings[r.key] ?? "" }));
 
     const headline =
+      frozen?.headline ||
       llm?.overall?.headline?.trim() ||
       llm?.headline?.trim() ||
       initialReportHeadline(parameters);
@@ -339,18 +350,6 @@ export default async function KaiScanReportPage({
       llmActions: llm?.actions,
       rows: paramRows,
       wellness,
-    });
-
-    // Saved with the report: a later change to the profile never rewrites it.
-    const frozen = await frozenLinesFor({
-      userId,
-      scanId: row.id,
-      cached: cachedInitial,
-      llm,
-      scores: row.scores,
-      concern: user.primaryConcern,
-      age: user.age,
-      acneScarScore: paramRows.find((r) => r.key === "acne_scars")?.score100,
     });
 
     const markerCount = Math.max(parameters.length, 1);
@@ -447,12 +446,31 @@ export default async function KaiScanReportPage({
   // Never wait for the AI on page load: show what is saved, build the fresh report in the background.
   if (!llm || cachedUpdate?.stale) scheduleReportGeneration(userId, row.id);
 
-  // The note under each skin area is the AI's own. Areas the AI did not write about show no note.
-  const aiFindings = new Map(
-    (llm?.parameters ?? []).flatMap((p) =>
-      p.key && p.finding?.trim() ? [[p.key, p.finding.trim()] as const] : []
-    )
-  );
+  // What moved since the last scan, in code: always "score", always both numbers.
+  const weekMoveLine = weekMove({
+    current: paramRows,
+    previous: prevParamRows,
+    comparable: captureStateOf(captureQualityForReport(row.scores)) === "comparable",
+    skip: typeof user.age === "number" && user.age < 35 ? ["wrinkles"] : [],
+  });
+  const firstName = user.name?.split(/\s+/)[0];
+  // Saved with the report: a later change to the profile never rewrites it.
+  const frozen = await frozenLinesFor({
+    userId,
+    scanId: row.id,
+    cached: cachedUpdate,
+    llm,
+    scores: row.scores,
+    concern: user.primaryConcern,
+    age: user.age,
+    acneScarScore: paramRows.find((r) => r.key === "acne_scars")?.score100,
+    paramRows,
+    firstName,
+    move: weekMoveLine,
+  });
+
+  // The note under each skin area comes from the clinic's advice table, never from the AI.
+  const findings = frozen?.findings ?? findingsFor(paramRows, user.age);
 
   const movementGroups = buildMovementGroups({
     current: paramRows,
@@ -474,6 +492,7 @@ export default async function KaiScanReportPage({
 
   const topConcern = pickTopConcernName(paramRows);
   const headline =
+    frozen?.headline ||
     llm?.overall?.headline?.trim() ||
     defaultUpdateHeadline(score100, paramRows, mvKind);
   const badge = movementToHeroBadge(mvKind);
@@ -496,27 +515,6 @@ export default async function KaiScanReportPage({
   const weekRecap = weekRecapFromWellness(wellness);
   const weekHighlight = llm?.week_recap?.highlight?.trim() || "";
 
-  // What moved since the last scan, in code: always "score", always both numbers.
-  const weekMoveLine = weekMove({
-    current: paramRows,
-    previous: prevParamRows,
-    comparable: captureStateOf(captureQualityForReport(row.scores)) === "comparable",
-    skip: typeof user.age === "number" && user.age < 35 ? ["wrinkles"] : [],
-  });
-  const firstName = user.name?.split(/\s+/)[0];
-  // Saved with the report: a later change to the profile never rewrites it.
-  const frozen = await frozenLinesFor({
-    userId,
-    scanId: row.id,
-    cached: cachedUpdate,
-    llm,
-    scores: row.scores,
-    concern: user.primaryConcern,
-    age: user.age,
-    acneScarScore: paramRows.find((r) => r.key === "acne_scars")?.score100,
-    firstName,
-    move: weekMoveLine,
-  });
 
   const actions = coalesceFocusActions({
     llmActions: llm?.actions,
@@ -611,7 +609,7 @@ export default async function KaiScanReportPage({
         hydration: metrics.hydration,
         texture: metrics.texture,
       })}
-      parameters={paramRows.map((r) => ({ ...r, finding: aiFindings.get(r.key) ?? "" }))}
+      parameters={paramRows.map((r) => ({ ...r, finding: findings[r.key] ?? "" }))}
       glance={frozen ? frozen.glance : buildGlance({ llm, scores: row.scores, concern: user.primaryConcern, age: user.age, move: weekMoveLine, firstName })}
       movementGroups={movementGroups}
       attributionCards={attributionCards}
