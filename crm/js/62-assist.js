@@ -27,46 +27,6 @@ const TXT = {
     P: { today: "today", tomorrow: "tomorrow", yesterday: "yesterday", week: "this week", lastweek: "last week", month: "this month", lastmonth: "last month", year: "this year", all: "so far" },
     examples: ["How many procedures has this patient taken, how much paid and how much pending?", "How many appointments today?", "Revenue this month", "Total pending payment"],
   },
-  hl: {
-    r_procedures: "Procedures ho chuke", sessions: (n) => `${n} session${n === 1 ? "" : "s"}`, upcoming: (n) => `${n} aur booked hain`, none: "Abhi tak koi nahi",
-    r_billedProc: "Procedures bill hue", billedProc: (n, a) => `${n} bill hue · ${inr0(a)}`,
-    r_paid: "Payment mil chuki", inPays: (n) => `${n} payment${n === 1 ? "" : "s"} mein`,
-    r_pending: "Baaki amount", nothingPending: "Kuch baaki nahi", acrossInv: (n) => `${n} invoice${n === 1 ? "" : "s"} par`,
-    r_billed: "Total bill", r_visits: "Visits", times: (n) => `${n} baar`, lastOn: (d) => `last: ${d}`,
-    r_next: "Agla appointment", noNext: "Koi booked nahi", r_appts: "Appointments", r_consults: "Consultations", r_products: "Products liye", r_packages: "Packages",
-    sessionsLeft: (n) => `${n} session${n === 1 ? "" : "s"} baaki`, r_phone: "Phone", r_email: "Email", r_address: "Address", notRecorded: "Record nahi hai",
-    r_invoices: "Invoices", r_doctor: "Kisne dekha", r_stage: "Status", r_overview: "Payments",
-    stage: { contacted: "Lead: baat hui", booked: "Lead: appointment booked", came: "Clinic aa chuka hai", lost: "Lead: interested nahi" },
-    leadNote: "Abhi client nahi hai: ab tak visit nahi hua.", noFacetForLead: "Abhi client nahi hai, isliye payment ya procedure nahi.",
-    unknown: "Is naam ka koi patient nahi mila.", which: "Kaun sa patient? Chuniye.", noPerson: "Kis patient ke baare mein? Naam bataiye, jaise “Priya Francis”.",
-    notUnderstood: "Samajh nahi aaya. Aise puchiye:", open: "Profile kholiye", listen: "Suniye", thinking: "Soch raha hoon…", listening: "Sun raha hoon… boliye",
-    transcribing: "Aapki baat likh raha hoon…", noSpeech: "Kuch sunai nahi diya. Mic dabakar phir boliye.", ex: "Aise puchiye",
-    c_appts: (p) => `Appointments ${p}`, c_count: (n) => `${n} appointment${n === 1 ? "" : "s"}`, c_revenue: (p) => `Revenue ${p}`, c_services: "services", c_products: "products", c_collected: "Collection (paise mile)",
-    c_leads: "Leads", c_people: "Clients", c_pendingAll: "Kul baaki", c_from: (n) => `${n} clients ka`, c_stock: "Stock alerts", c_low: (n) => `${n} reorder level se kam`, c_near: (n) => `${n} ki expiry paas hai`, c_ok: "Stock theek hai",
-    st: { contacted: "Baat hui", booked: "Booked", came: "Aaye" },
-    P: { today: "aaj", tomorrow: "kal", yesterday: "beete kal", week: "is hafte", lastweek: "pichle hafte", month: "is mahine", lastmonth: "pichle mahine", year: "is saal", all: "ab tak" },
-    examples: ["Is patient ne kitne procedures liye, kitni payment ho gayi aur kitna baaki hai?", "Aaj kitne appointments hain?", "Is mahine ka revenue kitna hai?", "Kul kitna payment pending hai?"],
-  },
-  hi: {
-    r_procedures: "पूरे हुए प्रोसीजर", sessions: (n) => `${n} सेशन`, upcoming: (n) => `${n} और बुक हैं`, none: "अभी तक कोई नहीं",
-    r_billedProc: "बिल किए गए प्रोसीजर", billedProc: (n, a) => `${n} बिल हुए · ${inr0(a)}`,
-    r_paid: "मिल चुका भुगतान", inPays: (n) => `${n} भुगतान में`,
-    r_pending: "बकाया राशि", nothingPending: "कुछ बकाया नहीं", acrossInv: (n) => `${n} इनवॉइस पर`,
-    r_billed: "कुल बिल", r_visits: "विज़िट", times: (n) => `${n} बार`, lastOn: (d) => `आख़िरी: ${d}`,
-    r_next: "अगला अपॉइंटमेंट", noNext: "कोई बुक नहीं", r_appts: "अपॉइंटमेंट", r_consults: "कंसल्टेशन", r_products: "खरीदे गए प्रोडक्ट", r_packages: "पैकेज",
-    sessionsLeft: (n) => `${n} सेशन बाकी`, r_phone: "फ़ोन", r_email: "ईमेल", r_address: "पता", notRecorded: "दर्ज नहीं",
-    r_invoices: "इनवॉइस", r_doctor: "किसने देखा", r_stage: "स्थिति", r_overview: "भुगतान",
-    stage: { contacted: "लीड: बात हुई", booked: "लीड: अपॉइंटमेंट बुक", came: "क्लिनिक आ चुके हैं", lost: "लीड: इच्छुक नहीं" },
-    leadNote: "अभी क्लाइंट नहीं हैं: अब तक विज़िट नहीं हुआ।", noFacetForLead: "अभी क्लाइंट नहीं हैं, इसलिए कोई भुगतान या प्रोसीजर नहीं।",
-    unknown: "इस नाम का कोई मरीज़ नहीं मिला।", which: "कौन सा मरीज़? चुनिए।", noPerson: "किस मरीज़ के बारे में? नाम बताइए, जैसे “Priya Francis”।",
-    notUnderstood: "समझ नहीं आया। ऐसे पूछिए:", open: "प्रोफ़ाइल खोलिए", listen: "सुनिए", thinking: "सोच रहा हूँ…", listening: "सुन रहा हूँ… बोलिए",
-    transcribing: "आपकी बात लिख रहा हूँ…", noSpeech: "कुछ सुनाई नहीं दिया। माइक दबाकर फिर बोलिए।", ex: "ऐसे पूछिए",
-    c_appts: (p) => `अपॉइंटमेंट ${p}`, c_count: (n) => `${n} अपॉइंटमेंट`, c_revenue: (p) => `रेवेन्यू ${p}`, c_services: "सेवाएँ", c_products: "प्रोडक्ट", c_collected: "वसूली (पैसे मिले)",
-    c_leads: "लीड", c_people: "क्लाइंट", c_pendingAll: "कुल बकाया", c_from: (n) => `${n} क्लाइंट का`, c_stock: "स्टॉक अलर्ट", c_low: (n) => `${n} रीऑर्डर लेवल से कम`, c_near: (n) => `${n} की एक्सपायरी पास है`, c_ok: "स्टॉक ठीक है",
-    st: { contacted: "बात हुई", booked: "बुक", came: "आए" },
-    P: { today: "आज", tomorrow: "कल", yesterday: "बीते कल", week: "इस हफ्ते", lastweek: "पिछले हफ्ते", month: "इस महीने", lastmonth: "पिछले महीने", year: "इस साल", all: "अब तक" },
-    examples: ["इस मरीज़ ने कितने प्रोसीजर लिए, कितनी पेमेंट हो गई और कितना बकाया है?", "आज कितने अपॉइंटमेंट हैं?", "इस महीने का रेवेन्यू कितना है?", "कुल कितनी पेमेंट पेंडिंग है?"],
-  },
 };
 
 /* ---------- what we know about one person ---------- */
@@ -211,8 +171,8 @@ const msg = (t) => `<div class="as-msg">${esc(t)}</div>`;
 const chips = (lang, list) => `<div class="as-ex">${TXT[lang].ex}</div><div class="as-chips">${list.map((q) => `<button type="button" class="as-chip" data-ask="${esc(q)}">${esc(q)}</button>`).join("")}</div>`;
 function suggestPanel() {
   const onClient = clientOnScreen();
-  const list = onClient ? [TXT.hl.examples[0], "Iska next appointment kab hai?", "Iske kitne products liye?", "Iska invoice banao"] : [TXT.hl.examples[1], TXT.hl.examples[2], TXT.hl.examples[3], "Priya Francis ne kitne procedures liye?", "Naya lead add karo", "Priya Francis ko kal 4 baje book karo"];
-  panel(chips("hl", list));
+  const list = onClient ? [TXT.en.examples[0], "When is the next appointment?", "What products did they buy?", "Create an invoice for them"] : [TXT.en.examples[1], TXT.en.examples[2], TXT.en.examples[3], "How many procedures has Priya Francis taken?", "Add a new lead", "Book Priya Francis tomorrow at 4 pm"];
+  panel(chips("en", list));
 }
 function answerHtml(ans, lang) {
   const T = TXT[lang];
@@ -228,13 +188,13 @@ function choosePanel(cands, parse, lang) {
 
 async function ask(text, forcedPerson) {
   text = String(text || "").trim(); if (!text) return suggestPanel();
-  panel(`<div class="as-think"><span class="as-dots"></span>${esc(TXT.hl.thinking)}</div>`);
+  panel(`<div class="as-think"><span class="as-dots"></span>${esc(TXT.en.thinking)}</div>`);
   // doing something (add, book, move, cancel, invoice, payment): asks for what is missing and saves only after Confirm
   if (!forcedPerson && (TASK || CMD.intentOf(text))) { const done = await actionTurn(text); if (done !== null) { if (TASK) $as("#gs").value = ""; return; } }
   const parse = forcedPerson ? { ...ASSIST.pending } : await understand(text);
   if (!forcedPerson && parse.isCommand) { const done = await actionTurn(text); if (done !== null) { if (TASK) $as("#gs").value = ""; return; } }
   if (!forcedPerson) ASSIST.pending = null;
-  const lang = parse.lang || "en", T = TXT[lang];
+  const lang = "en", T = TXT.en; // English only
   // which person?
   const onClient = clientOnScreen();
   const clinicOnlyFacet = parse.facets.some((f) => ["revenue", "leads", "stock", "people"].includes(f)) && !parse.phone;
@@ -284,29 +244,29 @@ async function startVoice() {
   rec.onstop = async () => {
     clearInterval(timer); clearTimeout(timer); stream.getTracks().forEach((t) => t.stop()); if (ctx) ctx.close().catch(() => {});
     const blob = new Blob(chunks, { type: rec.mimeType || "audio/webm" });
-    if (!heard || blob.size < 1500) { setMic("idle"); return panel(msg(TXT.hl.noSpeech)); }
-    setMic("busy"); panel(`<div class="as-think"><span class="as-dots"></span>${esc(TXT.hl.transcribing)}</div>`);
+    if (!heard || blob.size < 1500) { setMic("idle"); return panel(msg(TXT.en.noSpeech)); }
+    setMic("busy"); panel(`<div class="as-think"><span class="as-dots"></span>${esc(TXT.en.transcribing)}</div>`);
     try {
       const fd = new FormData(); fd.append("audio", blob, "speech.webm"); fd.append("hint", JSON.stringify(voiceHints()));
       const res = await fetch("/api/crm/transcribe", { method: "POST", credentials: "same-origin", body: fd });
       if (res.status === 503 && SR_API) { ASSIST.browserVoice = true; setMic("idle"); return panel(msg("Voice through OpenAI is not set up on this server. Tap the mic again to use the browser's own listening.")); }
-      if (!res.ok) { setMic("idle"); return panel(msg(res.status === 422 ? TXT.hl.noSpeech : "Could not turn the voice into text. Please type the question.")); }
+      if (!res.ok) { setMic("idle"); return panel(msg(res.status === 422 ? TXT.en.noSpeech : "Could not turn the voice into text. Please type the question.")); }
       const text = (await res.json()).text; $as("#gs").value = text; setMic("idle"); ASSIST.lastVoice = true; ask(text);
     } catch (e) { setMic("idle"); panel(msg("Could not reach the server. Please type the question.")); }
   };
-  rec.start(); setMic("listening"); panel(`<div class="as-think"><span class="as-dots"></span>${esc(TXT.hl.listening)}</div>`);
+  rec.start(); setMic("listening"); panel(`<div class="as-think"><span class="as-dots"></span>${esc(TXT.en.listening)}</div>`);
 }
 function stopVoice() { if (ASSIST.rec && ASSIST.rec.state !== "inactive") ASSIST.rec.stop(); else if (ASSIST.sr) ASSIST.sr.stop(); }
 function startBrowserVoice() {
-  const sr = new SR_API(); ASSIST.sr = sr; sr.lang = "hi-IN"; sr.interimResults = true; sr.continuous = false;
+  const sr = new SR_API(); ASSIST.sr = sr; sr.lang = "en-IN"; sr.interimResults = true; sr.continuous = false;
   sr.onresult = (e) => { let t = ""; for (const r of e.results) t += r[0].transcript; $as("#gs").value = t; if (e.results[e.results.length - 1].isFinal) { setMic("idle"); ASSIST.lastVoice = true; ask(t); } };
   sr.onerror = () => { setMic("idle"); panel(msg("Could not hear that. Please try again or type the question.")); };
   sr.onend = () => { if (ASSIST.state === "listening") setMic("idle"); };
-  setMic("listening"); panel(`<div class="as-think"><span class="as-dots"></span>${esc(TXT.hl.listening)}</div>`); sr.start();
+  setMic("listening"); panel(`<div class="as-think"><span class="as-dots"></span>${esc(TXT.en.listening)}</div>`); sr.start();
 }
 function speak() {
   if (!ASSIST.last || !window.speechSynthesis) return toast("This browser cannot read aloud.", true);
-  const { ans, lang } = ASSIST.last, u = new SpeechSynthesisUtterance(sayText(ans)); u.lang = lang === "en" ? "en-IN" : "hi-IN"; speechSynthesis.cancel(); speechSynthesis.speak(u);
+  const { ans, lang } = ASSIST.last, u = new SpeechSynthesisUtterance(sayText(ans)); u.lang = "en-IN"; speechSynthesis.cancel(); speechSynthesis.speak(u);
 }
 
 function assistInit() {

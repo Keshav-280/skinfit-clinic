@@ -28,52 +28,8 @@ const AT = {
     done: { add_client: (n) => `${n} is now a client.`, add_lead: (n) => `${n} was added as a lead.`, book: (n, w) => `Booked ${n} on ${w}.`, reschedule: (n, w) => `Moved ${n}'s appointment to ${w}.`, cancel_appt: (n) => `Cancelled ${n}'s appointment.`, set_status: (n, s) => `${n} is now ${s}.`, create_invoice: (no) => `Invoice ${no} created.`, record_payment: (a, no) => `Recorded ${a} on invoice ${no}.`, needForm: "They are a lead, so the client form opened. Please complete it to finish checking them in." },
     optKind: ["Client", "Lead"], pickAppt: "Which appointment?", pickPerson: "Which person do you mean?", today: "today", typeLabel: { Consultation: "Consultation", Procedure: "Procedure", Counselling: "Counselling" },
   },
-  hl: {
-    title: { add_client: "Naya client", add_lead: "Naya lead", book: "Appointment book", reschedule: "Appointment badlein", cancel_appt: "Appointment cancel", set_status: "Status badlein", create_invoice: "Naya invoice", record_payment: "Payment darj karein" },
-    q: {
-      kind: () => "Ye client hai (clinic aa chuka hai) ya lead (abhi aaya nahi)?",
-      name: () => "Unka naam kya hai?", phone: () => "Phone number kya hai?",
-      person: () => "Kis patient ke liye? Naam ya phone number bataiye.", client: () => "Kis client ke liye? Naam ya phone number bataiye.",
-      newPhone: (F) => `“${F.nameSaid}” naam ka koi nahi mila. Agar naye hain to phone number bataiye, main lead bana dunga. Warna sahi naam bataiye.`,
-      for: () => "Kis liye aa rahe hain? Procedure ya concern bataiye (jaise “acne” ya “LHR full body”).",
-      doctor: () => "Kaun se doctor ya therapist ke saath?", date: () => "Kis date ko?", time: () => "Kitne baje?", dateTime: () => "Nayi date aur time kya hai?",
-      item: () => "Kya bill karna hai? Procedure, product ya package ka naam bataiye.", itemPrice: (F, it) => `“${it.name}” ki price kya hai? Ye catalogue mein nahi hai.`,
-      invoice: () => "Ye payment kis invoice par?", amount: (F, d) => `Kitni payment mili?${d ? " (Is invoice par baaki: " + inr0(d) + ")" : ""}`, method: () => "Payment kaise hui: UPI, card, cash, cheque ya online?",
-      status: () => "Status kya karna hai: check-in, engaged, check-out, no show ya cancelled?", appt: () => "Kaun sa appointment?",
-    },
-    drop: "Rokne ke liye “cancel” boliye.", sayConfirm: "“Confirm” boliye ya Confirm dabaiye. Kuch badalna ho to seedha boliye, jaise “time 5 baje”.",
-    confirm: "Confirm", cancel: "Cancel", open: "Kholiye", dropped: "Theek hai, kuch save nahi hua.",
-    L: { person: "Naam", phone: "Phone", email: "Email", gender: "Gender", concern: "Kis liye", forWhat: "Appointment kis liye", type: "Type", doctor: "Doctor", when: "Kab", status: "Naya status", current: "Abhi", items: "Items", discount: "Discount", subtotal: "Subtotal", tax: "GST", total: "Total", paid: "Abhi payment", due: "Baaki", invoice: "Invoice", amount: "Amount", method: "Tarika", dueNow: "Invoice par baaki", client: "Client", from: "Se", to: "Tak", lead: "Lead (abhi client nahi)", takes: "Time" },
-    min: (n) => `${n} min`,
-    warn: { clash: (d, w, t) => `${d} ke paas ${t} par pehle se ${w || "ek aur appointment"} hai. Confirm karne par bhi book ho jayega.`, hours: "Ye clinic ke aam time (subah 9 se shaam 8) ke bahar hai.", leadToClient: (n) => `${n} is number par pehle se lead hai. Confirm karne par wo client ban jayenge, jaise clinic aa gaye ho.`, leadForm: (n) => `${n} lead hain, isliye check-in poora karne ke liye client form khulega.`, over: "Ye baaki amount se zyada hai." },
-    err: { unknown: (n) => `“${n}” naam ka koi nahi mila.`, lead: (n) => `${n} abhi lead hain, client nahi. Invoice aur payment sirf clients ke liye hain.`, noAppt: (n) => `${n} ka koi appointment nahi mila jo is kaam ke liye ho.`, dupPhone: (n, no) => `Ye number pehle se ${n} (${no}) ka hai.`, dupLead: (n) => `Ye number pehle se lead ${n} ka hai.`, badPhone: "Ye 10 digit ka number nahi hai. Phir se bataiye.", pastDate: "Ye date nikal chuki hai. Kaun si date?", pastTime: "Aaj ka ye time nikal chuka hai. Kitne baje?", noDue: (n) => `${n} ka kuch baaki nahi hai, isliye koi invoice pending nahi.`, over: (d) => `Baaki sirf ${inr0(d)} hai. Isse kam ya barabar amount bataiye.`, noItem: "Kam se kam ek item chahiye.", failed: "Save nahi ho paya. Connection dekhkar phir koshish karein.", noPerson: "Patient ka naam ya phone number chahiye." },
-    done: { add_client: (n) => `${n} ab client hain.`, add_lead: (n) => `${n} lead ke roop mein jud gaye.`, book: (n, w) => `${n} ka appointment ${w} ko book ho gaya.`, reschedule: (n, w) => `${n} ka appointment ${w} par shift ho gaya.`, cancel_appt: (n) => `${n} ka appointment cancel ho gaya.`, set_status: (n, s) => `${n} ab ${s} hain.`, create_invoice: (no) => `Invoice ${no} ban gaya.`, record_payment: (a, no) => `Invoice ${no} par ${a} darj ho gaya.`, needForm: "Ye lead hain, isliye client form khul gaya hai. Check-in poora karne ke liye use bhariye." },
-    optKind: ["Client", "Lead"], pickAppt: "Kaun sa appointment?", pickPerson: "Kaun sa patient? Chuniye.", today: "aaj", typeLabel: { Consultation: "Consultation", Procedure: "Procedure", Counselling: "Counselling" },
-  },
-  hi: {
-    title: { add_client: "नया क्लाइंट", add_lead: "नया लीड", book: "अपॉइंटमेंट बुक", reschedule: "अपॉइंटमेंट बदलें", cancel_appt: "अपॉइंटमेंट रद्द", set_status: "स्थिति बदलें", create_invoice: "नया इनवॉइस", record_payment: "भुगतान दर्ज करें" },
-    q: {
-      kind: () => "ये क्लाइंट हैं (क्लिनिक आ चुके हैं) या लीड (अभी आए नहीं)?",
-      name: () => "उनका नाम क्या है?", phone: () => "फ़ोन नंबर क्या है?",
-      person: () => "किस मरीज़ के लिए? नाम या फ़ोन नंबर बताइए।", client: () => "किस क्लाइंट के लिए? नाम या फ़ोन नंबर बताइए।",
-      newPhone: (F) => `“${F.nameSaid}” नाम का कोई नहीं मिला। अगर नए हैं तो फ़ोन नंबर बताइए, मैं लीड बना दूँगा। वरना सही नाम बताइए।`,
-      for: () => "किस लिए आ रहे हैं? प्रोसीजर या समस्या बताइए (जैसे “acne” या “LHR full body”)।",
-      doctor: () => "किस डॉक्टर या थेरेपिस्ट के साथ?", date: () => "किस तारीख को?", time: () => "कितने बजे?", dateTime: () => "नई तारीख और समय क्या है?",
-      item: () => "क्या बिल करना है? प्रोसीजर, प्रोडक्ट या पैकेज का नाम बताइए।", itemPrice: (F, it) => `“${it.name}” की कीमत क्या है? ये कैटलॉग में नहीं है।`,
-      invoice: () => "ये भुगतान किस इनवॉइस पर?", amount: (F, d) => `कितना भुगतान मिला?${d ? " (इस इनवॉइस पर बाकी: " + inr0(d) + ")" : ""}`, method: () => "भुगतान कैसे हुआ: UPI, कार्ड, कैश, चेक या ऑनलाइन?",
-      status: () => "स्थिति क्या करनी है: check-in, engaged, check-out, no show या cancelled?", appt: () => "कौन सा अपॉइंटमेंट?",
-    },
-    drop: "रोकने के लिए “cancel” बोलिए।", sayConfirm: "“Confirm” बोलिए या Confirm दबाइए। कुछ बदलना हो तो सीधे बोलिए, जैसे “समय 5 बजे”।",
-    confirm: "Confirm", cancel: "Cancel", open: "खोलिए", dropped: "ठीक है, कुछ सेव नहीं हुआ।",
-    L: { person: "नाम", phone: "फ़ोन", email: "ईमेल", gender: "लिंग", concern: "किस लिए", forWhat: "अपॉइंटमेंट किस लिए", type: "प्रकार", doctor: "डॉक्टर", when: "कब", status: "नई स्थिति", current: "अभी", items: "आइटम", discount: "छूट", subtotal: "उप-योग", tax: "GST", total: "कुल", paid: "अभी भुगतान", due: "बाकी", invoice: "इनवॉइस", amount: "राशि", method: "तरीका", dueNow: "इनवॉइस पर बाकी", client: "क्लाइंट", from: "से", to: "तक", lead: "लीड (अभी क्लाइंट नहीं)", takes: "समय" },
-    min: (n) => `${n} मिनट`,
-    warn: { clash: (d, w, t) => `${d} के पास ${t} पर पहले से ${w || "एक और अपॉइंटमेंट"} है। Confirm करने पर भी बुक हो जाएगा।`, hours: "ये क्लिनिक के सामान्य समय (सुबह 9 से शाम 8) से बाहर है।", leadToClient: (n) => `${n} इस नंबर पर पहले से लीड हैं। Confirm करने पर वे क्लाइंट बन जाएँगे, जैसे क्लिनिक आ गए हों।`, leadForm: (n) => `${n} लीड हैं, इसलिए चेक-इन पूरा करने के लिए क्लाइंट फ़ॉर्म खुलेगा।`, over: "ये बाकी राशि से ज़्यादा है।" },
-    err: { unknown: (n) => `“${n}” नाम का कोई नहीं मिला।`, lead: (n) => `${n} अभी लीड हैं, क्लाइंट नहीं। इनवॉइस और भुगतान सिर्फ़ क्लाइंट के लिए हैं।`, noAppt: (n) => `${n} का कोई उपयुक्त अपॉइंटमेंट नहीं मिला।`, dupPhone: (n, no) => `ये नंबर पहले से ${n} (${no}) का है।`, dupLead: (n) => `ये नंबर पहले से लीड ${n} का है।`, badPhone: "ये 10 अंकों का नंबर नहीं है। फिर से बताइए।", pastDate: "ये तारीख निकल चुकी है। कौन सी तारीख?", pastTime: "आज का ये समय निकल चुका है। कितने बजे?", noDue: (n) => `${n} का कुछ बाकी नहीं है, इसलिए कोई इनवॉइस पेंडिंग नहीं।`, over: (d) => `बाकी सिर्फ़ ${inr0(d)} है। इससे कम या बराबर राशि बताइए।`, noItem: "कम से कम एक आइटम चाहिए।", failed: "सेव नहीं हो पाया। कनेक्शन देखकर फिर कोशिश करें।", noPerson: "मरीज़ का नाम या फ़ोन नंबर चाहिए।" },
-    done: { add_client: (n) => `${n} अब क्लाइंट हैं।`, add_lead: (n) => `${n} लीड के रूप में जुड़ गए।`, book: (n, w) => `${n} का अपॉइंटमेंट ${w} को बुक हो गया।`, reschedule: (n, w) => `${n} का अपॉइंटमेंट ${w} पर शिफ्ट हो गया।`, cancel_appt: (n) => `${n} का अपॉइंटमेंट रद्द हो गया।`, set_status: (n, s) => `${n} अब ${s} हैं।`, create_invoice: (no) => `इनवॉइस ${no} बन गया।`, record_payment: (a, no) => `इनवॉइस ${no} पर ${a} दर्ज हो गया।`, needForm: "ये लीड हैं, इसलिए क्लाइंट फ़ॉर्म खुल गया है। चेक-इन पूरा करने के लिए उसे भरिए।" },
-    optKind: ["Client", "Lead"], pickAppt: "कौन सा अपॉइंटमेंट?", pickPerson: "कौन सा मरीज़? चुनिए।", today: "आज", typeLabel: { Consultation: "कंसल्टेशन", Procedure: "प्रोसीजर", Counselling: "काउंसलिंग" },
-  },
 };
-const AL = () => AT[(TASK && TASK.lang) || "en"] || AT.en;
+const AL = () => AT.en; // English only
 
 /* ---------- catalogue and staff helpers ---------- */
 function catalogList() {
@@ -122,14 +78,14 @@ async function readFields(text, asking) {
 /* ---------- starting and driving a task ---------- */
 const NEEDS_CLIENT = ["create_invoice", "record_payment"];
 const USES_PERSON = ["book", "reschedule", "cancel_appt", "set_status", "create_invoice", "record_payment"];
-function startFlow(type, lang) { TASK = { type, f: { items: [], dur: 0 }, lang: lang || "en", asking: "", step: "collect", html: "", handsFree: ASSIST.lastVoice }; }
+function startFlow(type, lang) { TASK = { type, f: { items: [], dur: 0 }, lang: "en", asking: "", step: "collect", html: "", handsFree: ASSIST.lastVoice }; }
 function fpanel(html) { if (TASK) TASK.html = html; panel(html); }
 function endFlow() { TASK = null; }
 const optChips = (list) => `<div class="as-chips row">${list.map((o) => `<button type="button" class="as-chip" data-ask="${esc(o)}">${esc(o)}</button>`).join("")}</div>`;
 const dropBtn = () => `<div class="as-actions"><button type="button" class="btn small" data-fcancel>${esc(AL().cancel)}</button></div>`;
 
 async function actionTurn(text) {
-  panel(`<div class="as-think"><span class="as-dots"></span>${esc(TXT.hl.thinking)}</div>`);
+  panel(`<div class="as-think"><span class="as-dots"></span>${esc(TXT.en.thinking)}</div>`);
   const r = await readFields(text, TASK ? (TASK.step === "confirm" ? "" : TASK.asking) : "");
   if (!TASK) {
     const t = r.intent || CMD.intentOf(text); if (!t) return null; // not an instruction
@@ -360,7 +316,7 @@ const blankClient = () => ({ gender: "", dob: "", yob: "", phone2: "", occupatio
 async function doCommit() {
   if (TASK.busy) return; TASK.busy = true;
   const F = TASK.f, T = TASK.type, A = AL(); let done = "", openHash = "";
-  panel(`<div class="as-think"><span class="as-dots"></span>${esc(TXT.hl.thinking)}</div>`);
+  panel(`<div class="as-think"><span class="as-dots"></span>${esc(TXT.en.thinking)}</div>`);
   try {
     if (T === "add_client") {
       const [fn, ln] = splitName(F.nameSaid), lead = F.fromLead ? getLead(F.fromLead) : null;
@@ -401,14 +357,14 @@ async function doCommit() {
     }
   } catch (e) { TASK.busy = false; TASK.step = "confirm"; return fpanel(`<div class="as-msg">${esc(A.err.failed)}</div><div class="as-actions"><button type="button" class="btn primary" data-fconfirm>${esc(A.confirm)}</button><button type="button" class="btn" data-fcancel>${esc(A.cancel)}</button></div>`); }
   const lang = TASK.lang; endFlow(); render(); toast(done);
-  panel(`<div class="as-msg"><b>${esc(done)}</b></div>${openHash ? `<div class="as-actions"><button type="button" class="btn small" data-fgo="${esc(openHash)}">${esc(AT[lang].open)}</button></div>` : ""}`);
+  panel(`<div class="as-msg"><b>${esc(done)}</b></div>${openHash ? `<div class="as-actions"><button type="button" class="btn small" data-fgo="${esc(openHash)}">${esc(AT.en.open)}</button></div>` : ""}`);
   sayFlow(done, true);
 }
 
 /* read the prompt aloud when the person is talking, then listen for the answer */
 function sayFlow(text, last) {
   if (!ASSIST.lastVoice || !window.speechSynthesis || !text) return;
-  const u = new SpeechSynthesisUtterance(String(text).replace(/[₹]/g, "rupees ")); const lg = (TASK && TASK.lang) || "en"; u.lang = lg === "en" ? "en-IN" : "hi-IN";
+  const u = new SpeechSynthesisUtterance(String(text).replace(/[₹]/g, "rupees ")); u.lang = "en-IN";
   if (!last && TASK && TASK.handsFree) u.onend = () => { if (TASK && ASSIST.state === "idle") startVoice(); };
   speechSynthesis.cancel(); speechSynthesis.speak(u);
 }

@@ -13,12 +13,12 @@ export const openAiConfigured = () => Boolean(process.env.OPENAI_API_KEY?.trim()
 const chatModel = () => process.env.OPENAI_CHAT_MODEL?.trim() || "gpt-4o-mini";
 const speechModel = () => process.env.OPENAI_TRANSCRIBE_MODEL?.trim() || "gpt-4o-transcribe";
 
-const SYSTEM = `You read questions that a receptionist at a skin and wellness clinic in Bengaluru types or speaks to the clinic's records system. The question may be in English, Hindi written in Devanagari, or Hinglish (Hindi written in Roman letters, often mixed with English). Voice typing can contain mistakes.
+const SYSTEM = `You read questions that a receptionist at a skin and wellness clinic in Bengaluru types or speaks to the clinic's records system. The question is in English. Voice typing can contain mistakes.
 
 You do NOT answer the question. You only return JSON saying what is being asked:
 {
-  "reply_lang": "en" | "hl" | "hi",   // language to answer in: "hi" if the question uses Devanagari, "hl" if it is Hinglish (Roman Hindi), else "en"
-  "patient_name": string | null,       // the person's name in ROMAN letters (transliterate Devanagari names, e.g. प्रिया फ्रांसिस -> "Priya Francis"). null if no name is said
+  "reply_lang": "en",                  // always "en": answers are English only
+  "patient_name": string | null,       // the person's name. null if no name is said
   "refers_to_current": boolean,        // true when it says this/that patient without a name: "is patient ne", "iska", "इस मरीज़", "this patient", "her", "his"
   "phone": string | null,              // digits if a phone number is said
   "facets": string[],                  // what is being asked, any of: ${ASK_FACETS.join(", ")}
@@ -31,9 +31,9 @@ Facet meanings: procedures = how many procedures/treatments/sessions done; paid 
 One question can ask several things at once: include every facet it asks.
 
 Examples:
-"Is patient ne abhi tak kitne procedures le liye, kitne ki payment ho gyi and kitne amount pending hai" -> {"reply_lang":"hl","patient_name":null,"refers_to_current":true,"phone":null,"facets":["procedures","paid","pending"],"period":"all","list":false}
-"प्रिया फ्रांसिस का अगला अपॉइंटमेंट कब है" -> {"reply_lang":"hi","patient_name":"Priya Francis","refers_to_current":false,"phone":null,"facets":["next"],"period":null,"list":false}
-"aaj kitne appointments hain" -> {"reply_lang":"hl","patient_name":null,"refers_to_current":false,"phone":null,"facets":["appointments"],"period":"today","list":false}
+"How many procedures has this patient taken so far, how much have they paid and how much is pending" -> {"reply_lang":"en","patient_name":null,"refers_to_current":true,"phone":null,"facets":["procedures","paid","pending"],"period":"all","list":false}
+"When is Priya Francis's next appointment" -> {"reply_lang":"en","patient_name":"Priya Francis","refers_to_current":false,"phone":null,"facets":["next"],"period":null,"list":false}
+"how many appointments are there today" -> {"reply_lang":"en","patient_name":null,"refers_to_current":false,"phone":null,"facets":["appointments"],"period":"today","list":false}
 "how much revenue this month" -> {"reply_lang":"en","patient_name":null,"refers_to_current":false,"phone":null,"facets":["revenue"],"period":"month","list":false}
 Return only the JSON object.`;
 
@@ -64,15 +64,15 @@ export type CommandContext = {
   pending: { intent: string; asking: string } | null;
 };
 
-const COMMAND_SYSTEM = `You read instructions that a receptionist at a skin and wellness clinic in Bengaluru types or speaks to the clinic's records system. The words may be English, Hindi in Devanagari, or Hinglish (Hindi in Roman letters mixed with English). Voice typing can contain mistakes.
+const COMMAND_SYSTEM = `You read instructions that a receptionist at a skin and wellness clinic in Bengaluru types or speaks to the clinic's records system. The words are English. Voice typing can contain mistakes.
 
 You do NOT do anything and you do NOT answer. You only return JSON describing what the person wants and the details they actually said. Never invent a detail: leave it empty when it was not said.
 
 {
-  "reply_lang": "en" | "hl" | "hi",   // "hi" if Devanagari is used, "hl" if Hinglish, else "en"
+  "reply_lang": "en",                  // always "en": answers are English only
   "intent": ${CMD_INTENTS.map((i) => `"${i}"`).join(" | ")} | "",   // add_person = add someone but not said whether client or lead. "" if this is not an instruction (for example it is only an answer to a pending question, a yes/no, or a normal question)
   "is_question": boolean,              // true if it is a normal question about records, not an instruction
-  "name": string,                      // the PATIENT's name in Roman letters (transliterate Devanagari). Never the doctor's name
+  "name": string,                      // the PATIENT's name in Roman letters. Never the doctor's name
   "phone": string,                     // 10 digit mobile number if said
   "email": string,
   "gender": "Female" | "Male" | "Other" | "",
@@ -98,9 +98,9 @@ If a question is pending, the sentence is probably the answer to it: put the ans
 
 Words: kal = tomorrow, parso = day after tomorrow, aaj = today, agle somvar = next Monday, 25 tareekh = the 25th. "shaam" evening, "subah" morning, "dopahar" afternoon. "sadhe 4" = 4:30, "dedh" = 1:30, "dhai" = 2:30.
 Examples:
-"Priya Sharma ko kal shaam 4 baje Dr Ruby ke saath LHR ke liye book karo" -> {"reply_lang":"hl","intent":"book","name":"Priya Sharma","appt_type":"Procedure","appt_for":"LHR","doctor":"Ruby","date":"<tomorrow>","time":"16:00"}
-"naya client Rahul Mehta 9876543210" -> {"reply_lang":"hl","intent":"add_client","name":"Rahul Mehta","phone":"9876543210"}
-"Mihira ki payment 5000 UPI se aayi" -> {"reply_lang":"hl","intent":"record_payment","name":"Mihira","amount":5000,"method":"UPI"}
+"Book Priya Sharma tomorrow at 4 pm with Dr Ruby for LHR" -> {"reply_lang":"en","intent":"book","name":"Priya Sharma","appt_type":"Procedure","appt_for":"LHR","doctor":"Ruby","date":"<tomorrow>","time":"16:00"}
+"Add a new client Rahul Mehta 9876543210" -> {"reply_lang":"en","intent":"add_client","name":"Rahul Mehta","phone":"9876543210"}
+"Mihira paid 5000 by UPI" -> {"reply_lang":"en","intent":"record_payment","name":"Mihira","amount":5000,"method":"UPI"}
 "parso 11 baje kar do" while moving an appointment -> {"intent":"","date":"<day after tomorrow>","time":"11:00"}
 Return only the JSON object.`;
 
@@ -128,16 +128,17 @@ Pending question: ${ctx.pending ? `intent ${ctx.pending.intent}, asked for: ${ct
   return normalizeCommand(parsed);
 }
 
-/** Speech to text. Hinglish is written in Roman letters so names can be matched. */
+/** Speech to text, English only. */
 export async function transcribeAudio(audio: Buffer, mime: string, hints: string[]): Promise<string | null> {
   const ai = client();
   if (!ai) return null;
   const ext = mime.includes("mp4") ? "mp4" : mime.includes("ogg") ? "ogg" : mime.includes("wav") ? "wav" : "webm";
-  const prompt = `Receptionist at a skin clinic in Bengaluru asking about patients, procedures, payments, pending amounts and appointments, or asking the system to add a client, book, move or cancel an appointment, make an invoice or record a payment, in Hindi, Hinglish or English. Write Hindi words in Roman letters (Hinglish), for example: "Is patient ne abhi tak kitne procedures le liye, kitne ki payment ho gayi aur kitna pending hai". Words that may come up: ${hints.slice(0, 40).join(", ")}.`;
+  const prompt = `Receptionist at a skin clinic in Bengaluru asking about patients, procedures, payments, pending amounts and appointments, or asking the system to add a client, book, move or cancel an appointment, make an invoice or record a payment. Words that may come up: ${hints.slice(0, 40).join(", ")}.`;
   const res = await ai.audio.transcriptions.create({
     file: await toFile(audio, `speech.${ext}`, { type: mime || "audio/webm" }),
     model: speechModel(),
     prompt,
+    language: "en",
   });
   return (res.text ?? "").trim() || null;
 }

@@ -1718,7 +1718,7 @@
     },
     {
       "id": "CRM-SMART-SEARCH",
-      "title": "The CRM search box answers questions typed or spoken in Hindi, Hinglish or English (for example how many procedures a patient has had, what was paid, what is pending). The AI only reads what is asked; every number is calculated by the screen from the clinic data. Staff only. Voice is turned into text by OpenAI on the server, the key never reaches the browser",
+      "title": "The CRM search box answers questions typed or spoken in English (English only) (for example how many procedures a patient has had, what was paid, what is pending). The AI only reads what is asked; every number is calculated by the screen from the clinic data. Staff only. Voice is turned into text by OpenAI on the server, the key never reaches the browser",
       "source": "Founder, 17 December 2026: make the search bar intelligent, with a mic, Hindi and Hinglish; use the OpenAI key",
       "checks": [
         { "type": "present", "file": "app/api/crm/understand/route.ts", "pattern": "crmGuard" },
@@ -1727,12 +1727,12 @@
         { "type": "present", "file": "crm/js/62-assist.js", "pattern": "function personAnswer" },
         { "type": "present", "file": "crm/js/62-assist.js", "pattern": "/api/crm/transcribe" },
         { "type": "absent", "paths": ["crm/js/62-assist.js", "crm/js/06-nlu.js"], "pattern": "sk-[A-Za-z0-9]{20,}" },
-        { "type": "manual", "how": "After deploy, with the OpenAI key on the server: on a client page tap the mic and say 'Is patient ne abhi tak kitne procedures le liye, kitne ki payment ho gyi aur kitna pending hai'; the box extends and shows procedures done, procedures billed, payment received and pending amount, matching the client page. Try a Hindi name, and a question typed in Devanagari." }
+        { "type": "manual", "how": "After deploy, with the OpenAI key on the server: on a client page tap the mic and say 'How many procedures has this patient taken, how much have they paid and how much is pending'; the box extends and shows procedures done, procedures billed, payment received and pending amount, matching the client page." }
       ]
     },
     {
       "id": "CRM-VOICE-ACTIONS",
-      "title": "In the CRM search box a person can add a client or lead, book, move or cancel an appointment, check a patient in, create an invoice or record a payment by typing or speaking (Hindi, Hinglish, English). Missing details are asked one at a time. NOTHING is saved until the person says confirm or taps Confirm on a summary card; saying no or cancel saves nothing. Names are never guessed: several matches show a list, no match offers to add a new lead",
+      "title": "In the CRM search box a person can add a client or lead, book, move or cancel an appointment, check a patient in, create an invoice or record a payment by typing or speaking (English only). Missing details are asked one at a time. NOTHING is saved until the person says confirm or taps Confirm on a summary card; saying no or cancel saves nothing. Names are never guessed: several matches show a list, no match offers to add a new lead",
       "source": "Founder, 18 December 2026: let the assistant do tasks by voice (add client, booking), ask for missing information, and take a confirmation before saving",
       "checks": [
         { "type": "present", "file": "app/api/crm/command/route.ts", "pattern": "crmGuard" },
@@ -1742,7 +1742,7 @@
         { "type": "present", "file": "crm/js/64-actions.js", "pattern": "nextNo.\"invoice" },
         { "type": "test", "file": "src/lib/crm/cmd.test.ts" },
         { "type": "absent", "paths": ["crm/js/07-cmd.js", "crm/js/64-actions.js"], "pattern": "sk-[A-Za-z0-9]{20,}" },
-        { "type": "manual", "how": "After deploy: type 'Priya Francis ko kal 4 baje Dr Ruby ke saath acne ke liye book karo'; a summary card appears and nothing is saved until Confirm. Say a payment 'Mihira ne 5000 UPI se diye': card shows invoice, amount, method, what stays due. Say 'cancel' on a card: 'Okay, nothing was saved'. Try by voice with the mic: the assistant reads each question aloud and listens again." }
+        { "type": "manual", "how": "After deploy: type 'Book Priya Francis tomorrow at 4 pm with Dr Ruby for acne'; a summary card appears and nothing is saved until Confirm. Say a payment 'Mihira paid 5000 by UPI': card shows invoice, amount, method, what stays due. Say 'cancel' on a card: 'Okay, nothing was saved'. Try by voice with the mic: the assistant reads each question aloud and listens again." }
       ]
     },
     {

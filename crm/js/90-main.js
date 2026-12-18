@@ -41,7 +41,7 @@ const PAGES = { today: pageToday, appointments: pageAppointments, clients: pageC
 const NAV_OF = { client: "clients", invoice: "billing" };
 function buildShell() {
   document.body.innerHTML = `<div class="shell"><header class="topbar"><a class="brand" href="#/today" aria-label="SkinFit Wellness, home"><img src="/branding/skinfit-wellness-logo.svg" alt="SkinFit Wellness"></a>
-  <div class="assist" id="assist"><div class="assist-card"><div class="assist-bar">${ICON.search.replace("<svg", '<svg class="s"')}<input id="gs" placeholder="Search or ask: “Priya ne kitne procedures liye?”" autocomplete="off" aria-label="Search or ask a question"><button type="button" class="assist-mic" id="gs-mic" aria-label="Ask by voice" title="Ask by voice (Hindi, Hinglish or English)">${MIC}</button></div><div class="assist-panel" id="gres" aria-live="polite"></div></div></div>
+  <div class="assist" id="assist"><div class="assist-card"><div class="assist-bar">${ICON.search.replace("<svg", '<svg class="s"')}<input id="gs" placeholder="Search, ask or tell me what to do: “How many procedures has Priya taken?”" autocomplete="off" aria-label="Search or ask a question"><button type="button" class="assist-mic" id="gs-mic" aria-label="Ask by voice" title="Ask by voice (Hindi, Hinglish or English)">${MIC}</button></div><div class="assist-panel" id="gres" aria-live="polite"></div></div></div>
   <span class="chip"><small>Clinic</small><b>${esc(DB.clinic.name)}-${esc(DB.clinic.branch)}</b></span></header>
   <nav class="nav" id="nav"></nav><main class="main" id="app"></main></div>`;
   $("#app").addEventListener("scroll", () => requestAnimationFrame(jumpSpy), { passive: true });
