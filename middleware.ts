@@ -6,6 +6,7 @@ import { clinicPortalLoginUrl } from "@/src/lib/auth/clinic-portal-next";
 import { doctorPortalLoginUrl } from "@/src/lib/auth/doctor-portal-next";
 import { OPS_IN_CLINIC_PATH } from "@/src/lib/auth/ops-portal-next";
 import { getSessionSecret } from "@/src/lib/auth/session-secret";
+import { isCrmHost } from "@/src/lib/crm/rules";
 
 function isAnnotatorPage(pathname: string): boolean {
   if (pathname.startsWith("/annotator/categories/")) return false;
@@ -50,6 +51,13 @@ function forwardWithPathname(request: NextRequest, pathname: string): NextRespon
 
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
+
+  // crm.skinfitwellness.in opens the clinic CRM straight away (the page and its data still need a staff login).
+  if (pathname === "/") {
+    const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host");
+    if (isCrmHost(host)) return NextResponse.rewrite(new URL("/clinic/crm", request.url));
+    return NextResponse.next();
+  }
 
   // Public help images (stored in public/annotator/categories/)
   if (pathname.startsWith("/annotator/categories/")) {
@@ -148,6 +156,7 @@ export async function middleware(request: NextRequest) {
 
 export const config = {
   matcher: [
+    "/",
     "/dashboard",
     "/dashboard/:path*",
     "/annotator",

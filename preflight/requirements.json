@@ -1673,6 +1673,61 @@
       ]
     },
     {
+      "id": "CLINIC-CRM-SHARED",
+      "title": "The clinic CRM is staff-only and shares one live database: every record is saved on the server, other screens see changes within seconds, a clash never silently overwrites someone's work, numbers come from one server counter, a new client needs a first name (last name is optional and never nagged about), a lead becomes a client only after check-in, and crm.skinfitwellness.in opens it. The login is the existing clinic staff login; no patient data is stored in the code",
+      "source": "Founder, 17 December 2026: build the clinic CRM into the kAI server so everyone shares live data; crm.skinfitwellness.in",
+      "checks": [
+        { "type": "present", "file": "app/api/crm/save/route.ts", "pattern": "crmGuard" },
+        { "type": "present", "file": "app/api/crm/bootstrap/route.ts", "pattern": "crmGuard" },
+        { "type": "present", "file": "app/api/crm/changes/route.ts", "pattern": "crmGuard" },
+        { "type": "present", "file": "app/api/crm/next/route.ts", "pattern": "crmGuard" },
+        { "type": "present", "file": "app/api/crm/import/route.ts", "pattern": "crmGuard" },
+        { "type": "present", "file": "src/lib/crm/guard.ts", "pattern": "getDoctorPortalStaff" },
+        { "type": "present", "file": "app/clinic/crm/route.ts", "pattern": "getDoctorPortalStaff" },
+        { "type": "present", "file": "src/lib/crm/rules.ts", "pattern": "A client needs a first name" },
+        { "type": "present", "file": "src/lib/crm/store.ts", "pattern": "version = \\$\\{op\\.baseVersion\\}" },
+        { "type": "present", "file": "middleware.ts", "pattern": "isCrmHost" },
+        { "type": "present", "file": "crm/js/30-leads.js", "pattern": "Came to clinic" },
+        { "type": "present", "file": "crm/js/20-appointments.js", "pattern": "has come to the clinic" },
+        { "type": "manual", "how": "After deploy and the DNS record: open crm.skinfitwellness.in, log in with the clinic staff login, do the one-time data import, then open the CRM on two computers; a status changed on one shows on the other within about 5 seconds." }
+      ]
+    },
+    {
+      "id": "CRM-BRAND-COLOURS-ONLY",
+      "title": "The clinic CRM portal uses only SkinFit brand colours (navy, indigo, periwinkle, blush, ivory, sand and the report green, amber and terracotta), plus white; a test fails on any other colour in crm/",
+      "source": "Founder, 17 December 2026: use only our brand colours in the entire CRM portal",
+      "checks": [
+        { "type": "present", "file": "src/lib/crm/crmShell.test.ts", "pattern": "uses only SkinFit brand colours" },
+        { "type": "present", "file": "crm/style.css", "pattern": "--indigo:#242A5F" }
+      ]
+    },
+    {
+      "id": "CRM-INVOICE-LIKE-CLINICEO",
+      "title": "The invoice the CRM produces has the same layout as the Cliniceo invoice: logo and clinic block, Tax Invoice with number and date, Patient Details, item table (S/N, Payment For, Product/Service, Units, HSN/SAC, Qty, Cost/Unit, Amt, Discount, GST, Total), totals with CGST and SGST, a Transactions table, a paid line, and a Terms and Conditions page; the option switchers slide their white pill",
+      "source": "Founder, 17 December 2026: the invoice should look like the one Cliniceo generates (sample SFV/26-27/383)",
+      "checks": [
+        { "type": "present", "file": "crm/js/40-billing.js", "pattern": "Tax Invoice" },
+        { "type": "present", "file": "crm/js/40-billing.js", "pattern": "Transaction ID" },
+        { "type": "present", "file": "crm/js/40-billing.js", "pattern": "Terms &amp; Conditions" },
+        { "type": "present", "file": "crm/js/00-core.js", "pattern": "ignore the first call every observer makes" },
+        { "type": "manual", "how": "Open an invoice, press Preview invoice, then Print / save as PDF: two pages, the first like the Cliniceo invoice, the second Terms and Conditions. On Clients, click the filter options: the white pill slides." }
+      ]
+    },
+    {
+      "id": "CRM-SMART-SEARCH",
+      "title": "The CRM search box answers questions typed or spoken in Hindi, Hinglish or English (for example how many procedures a patient has had, what was paid, what is pending). The AI only reads what is asked; every number is calculated by the screen from the clinic data. Staff only. Voice is turned into text by OpenAI on the server, the key never reaches the browser",
+      "source": "Founder, 17 December 2026: make the search bar intelligent, with a mic, Hindi and Hinglish; use the OpenAI key",
+      "checks": [
+        { "type": "present", "file": "app/api/crm/understand/route.ts", "pattern": "crmGuard" },
+        { "type": "present", "file": "app/api/crm/transcribe/route.ts", "pattern": "crmGuard" },
+        { "type": "present", "file": "src/lib/crm/rules.ts", "pattern": "normalizeUnderstanding" },
+        { "type": "present", "file": "crm/js/62-assist.js", "pattern": "function personAnswer" },
+        { "type": "present", "file": "crm/js/62-assist.js", "pattern": "/api/crm/transcribe" },
+        { "type": "absent", "paths": ["crm/js/62-assist.js", "crm/js/06-nlu.js"], "pattern": "sk-[A-Za-z0-9]{20,}" },
+        { "type": "manual", "how": "After deploy, with the OpenAI key on the server: on a client page tap the mic and say 'Is patient ne abhi tak kitne procedures le liye, kitne ki payment ho gyi aur kitna pending hai'; the box extends and shows procedures done, procedures billed, payment received and pending amount, matching the client page. Try a Hindi name, and a question typed in Devanagari." }
+      ]
+    },
+    {
       "id": "REMINDER-OPT-IN",
       "title": "Weekly reminders go only to patients who said yes in the popup or profile; Sunday 10 am IST; only pending items; says how to stop",
       "source": "25 Nov: 'keep Sunday 10 a.m.', 'don't send the mails to every user... a pop-up... only those users will get the reminders and emails'",
