@@ -1699,7 +1699,9 @@
       "source": "Founder, 17 December 2026: use only our brand colours in the entire CRM portal",
       "checks": [
         { "type": "present", "file": "src/lib/crm/crmShell.test.ts", "pattern": "uses only SkinFit brand colours" },
-        { "type": "present", "file": "crm/style.css", "pattern": "--indigo:#242A5F" }
+        { "type": "present", "file": "crm/style.css", "pattern": "--indigo:#242A5F" },
+        { "type": "present", "file": "crm/style.css", "pattern": "\\.dp-day\\.sel" },
+        { "type": "present", "file": "crm/style.css", "pattern": "\\.ms-box\\.on" }
       ]
     },
     {

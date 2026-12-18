@@ -56,7 +56,7 @@ function renderNav(cur) {
   if (!nav.dataset.built) {
     nav.dataset.built = "1";
     nav.innerHTML = `<span class="nav-ind" id="navind" aria-hidden="true"></span>` + NAVS.map(([k, l, ic]) => `<a href="#/${k}" data-nav="${k}"><svg viewBox="0 0 24 24">${ic}</svg>${l}<span class="badge"></span></a>`).join("") +
-      `<div class="foot"><span id="savenote">Live · shared with the clinic</span><button data-act="backup">Download a backup</button></div>`;
+      `<div class="foot"><span id="savenote">Live · shared with the clinic</span><button data-act="backup">Download a backup</button><button data-act="fillgaps">Add missing data from a file</button><input type="file" id="fillgaps-file" accept=".json,application/json" hidden></div>`;
     new ResizeObserver(() => moveNavPill(true)).observe(nav); // the menu height settles after the first paint and on resize: re-place the pill without animating
   }
   $$("a[data-nav]", nav).forEach((a) => { const k = a.dataset.nav, bd = $(".badge", a); a.classList.toggle("on", k === on); bd.textContent = badge[k] || ""; bd.hidden = !badge[k]; });
@@ -132,3 +132,26 @@ ACT.backup = () => { const a = document.createElement("a"); a.href = URL.createO
   if (!DB.imported) return importScreen();
   buildShell(); render();
 })();
+
+/* ---------- add what is missing from a newer clinic data file (never overwrites anything already here) ---------- */
+ACT.fillgaps = () => $("#fillgaps-file").click();
+document.addEventListener("change", async (e) => {
+  if (e.target.id !== "fillgaps-file") return;
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  try {
+    const d = JSON.parse(await f.text());
+    if (!Array.isArray(d.clients) || !Array.isArray(d.appointments) || !Array.isArray(d.invoices)) throw new Error("This is not a clinic data file.");
+    const n = { added: 0, linked: 0, converted: 0 };
+    for (const c of ["clients", "leads", "appointments", "invoices", "payments", "visits"]) {
+      const have = new Set(DB[c].map((x) => x.id));
+      for (const r of d[c] || []) if (r && r.id && !have.has(r.id)) { DB[c].push(clone(r)); n.added++; }
+    }
+    const ap = new Map(DB.appointments.map((a) => [a.id, a]));
+    for (const r of d.appointments || []) { const a = ap.get(r.id); if (a && !a.clientId && !a.leadId && (r.clientId || r.leadId)) { a.clientId = r.clientId || ""; a.leadId = r.leadId || ""; n.linked++; } }
+    const fileClients = new Set((d.clients || []).map((c) => c.id));
+    for (const l of DB.leads) if (l.stage !== "came" && fileClients.has(l.id) && DB.clients.some((c) => c.id === l.id)) { l.stage = "came"; l.clientId = l.id; l.cameOn = l.cameOn || new Date().toISOString(); n.converted++; }
+    for (const l of DB.leads) if (l.stage === "contacted") recomputeLeadStage(l);
+    save(); render();
+    toast(n.added || n.linked || n.converted ? `Added ${n.added} new records, linked ${n.linked} appointments to their people, ${n.converted} lead(s) now clients.` : "Nothing was missing. Everything in that file is already here.");
+  } catch (er) { toast(er.message || "Could not read that file.", true); }
+});
