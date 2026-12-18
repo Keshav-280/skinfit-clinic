@@ -2,7 +2,7 @@
 /* ================= smart search: type or speak a question, in Hindi, Hinglish or English =================
    What the question means: OpenAI (through our server), with the word-list reader in 06-nlu.js as the fallback.
    The ANSWER is always worked out here from the clinic data, so the numbers are exact. */
-const ASSIST = { ctxId: "", state: "idle", rec: null, aiDown: false, browserVoice: false, last: null };
+const ASSIST = { ctxId: "", state: "idle", rec: null, aiDown: false, browserVoice: false, last: null, lastVoice: false };
 const SR_API = window.SpeechRecognition || window.webkitSpeechRecognition;
 
 /* ---------- wording in three languages: en = English, hl = Hinglish (Roman), hi = Hindi (Devanagari) ---------- */
@@ -211,7 +211,7 @@ const msg = (t) => `<div class="as-msg">${esc(t)}</div>`;
 const chips = (lang, list) => `<div class="as-ex">${TXT[lang].ex}</div><div class="as-chips">${list.map((q) => `<button type="button" class="as-chip" data-ask="${esc(q)}">${esc(q)}</button>`).join("")}</div>`;
 function suggestPanel() {
   const onClient = clientOnScreen();
-  const list = onClient ? [TXT.hl.examples[0], "Iska next appointment kab hai?", "Iske kitne products liye?", "Phone number batao"] : [TXT.hl.examples[1], TXT.hl.examples[2], TXT.hl.examples[3], "Priya Francis ne kitne procedures liye?"];
+  const list = onClient ? [TXT.hl.examples[0], "Iska next appointment kab hai?", "Iske kitne products liye?", "Iska invoice banao"] : [TXT.hl.examples[1], TXT.hl.examples[2], TXT.hl.examples[3], "Priya Francis ne kitne procedures liye?", "Naya lead add karo", "Priya Francis ko kal 4 baje book karo"];
   panel(chips("hl", list));
 }
 function answerHtml(ans, lang) {
@@ -229,7 +229,10 @@ function choosePanel(cands, parse, lang) {
 async function ask(text, forcedPerson) {
   text = String(text || "").trim(); if (!text) return suggestPanel();
   panel(`<div class="as-think"><span class="as-dots"></span>${esc(TXT.hl.thinking)}</div>`);
+  // doing something (add, book, move, cancel, invoice, payment): asks for what is missing and saves only after Confirm
+  if (!forcedPerson && (TASK || CMD.intentOf(text))) { const done = await actionTurn(text); if (done !== null) { if (TASK) $as("#gs").value = ""; return; } }
   const parse = forcedPerson ? { ...ASSIST.pending } : await understand(text);
+  if (!forcedPerson && parse.isCommand) { const done = await actionTurn(text); if (done !== null) { if (TASK) $as("#gs").value = ""; return; } }
   if (!forcedPerson) ASSIST.pending = null;
   const lang = parse.lang || "en", T = TXT[lang];
   // which person?
@@ -288,7 +291,7 @@ async function startVoice() {
       const res = await fetch("/api/crm/transcribe", { method: "POST", credentials: "same-origin", body: fd });
       if (res.status === 503 && SR_API) { ASSIST.browserVoice = true; setMic("idle"); return panel(msg("Voice through OpenAI is not set up on this server. Tap the mic again to use the browser's own listening.")); }
       if (!res.ok) { setMic("idle"); return panel(msg(res.status === 422 ? TXT.hl.noSpeech : "Could not turn the voice into text. Please type the question.")); }
-      const text = (await res.json()).text; $as("#gs").value = text; setMic("idle"); ask(text);
+      const text = (await res.json()).text; $as("#gs").value = text; setMic("idle"); ASSIST.lastVoice = true; ask(text);
     } catch (e) { setMic("idle"); panel(msg("Could not reach the server. Please type the question.")); }
   };
   rec.start(); setMic("listening"); panel(`<div class="as-think"><span class="as-dots"></span>${esc(TXT.hl.listening)}</div>`);
@@ -296,7 +299,7 @@ async function startVoice() {
 function stopVoice() { if (ASSIST.rec && ASSIST.rec.state !== "inactive") ASSIST.rec.stop(); else if (ASSIST.sr) ASSIST.sr.stop(); }
 function startBrowserVoice() {
   const sr = new SR_API(); ASSIST.sr = sr; sr.lang = "hi-IN"; sr.interimResults = true; sr.continuous = false;
-  sr.onresult = (e) => { let t = ""; for (const r of e.results) t += r[0].transcript; $as("#gs").value = t; if (e.results[e.results.length - 1].isFinal) { setMic("idle"); ask(t); } };
+  sr.onresult = (e) => { let t = ""; for (const r of e.results) t += r[0].transcript; $as("#gs").value = t; if (e.results[e.results.length - 1].isFinal) { setMic("idle"); ASSIST.lastVoice = true; ask(t); } };
   sr.onerror = () => { setMic("idle"); panel(msg("Could not hear that. Please try again or type the question.")); };
   sr.onend = () => { if (ASSIST.state === "listening") setMic("idle"); };
   setMic("listening"); panel(`<div class="as-think"><span class="as-dots"></span>${esc(TXT.hl.listening)}</div>`); sr.start();
@@ -308,13 +311,17 @@ function speak() {
 
 function assistInit() {
   const input = $as("#gs");
-  input.addEventListener("focus", () => { if (!input.value.trim()) suggestPanel(); });
-  input.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); ask(input.value); } if (e.key === "Escape") { closeAssist(); input.blur(); } });
+  input.addEventListener("focus", () => { if (TASK && TASK.html) return panel(TASK.html); if (!input.value.trim()) suggestPanel(); });
+  input.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); ASSIST.lastVoice = false; ask(input.value); } if (e.key === "Escape") { closeAssist(); input.blur(); } });
   let t = null; // while typing a plain name, show matches straight away
-  input.addEventListener("input", () => { clearTimeout(t); const v = input.value.trim(); if (!v) return suggestPanel(); t = setTimeout(() => { const p = NLU.parse(v); if (!p.facets.length && !p.pronoun && !p.period && p.tokens.length < 3) ask(v); }, 220); });
+  input.addEventListener("input", () => { clearTimeout(t); if (TASK) return; const v = input.value.trim(); if (!v) return suggestPanel(); t = setTimeout(() => { const p = NLU.parse(v); if (!p.facets.length && !p.pronoun && !p.period && p.tokens.length < 3) ask(v); }, 220); });
   $as("#gs-mic").addEventListener("click", startVoice);
   $as("#gres").addEventListener("click", (e) => {
-    const c = e.target.closest("[data-ask]"); if (c) { input.value = c.dataset.ask; return ask(c.dataset.ask); }
+    const fp = e.target.closest("[data-fpick]"); if (fp) return takePick(fp.dataset.fpick);
+    if (e.target.closest("[data-fconfirm]")) { if (TASK && TASK.step === "confirm") doCommit(); return; }
+    if (e.target.closest("[data-fcancel]")) { const m = AL().dropped; endFlow(); input.value = ""; panel(msg(m)); return; }
+    const go = e.target.closest("[data-fgo]"); if (go) { closeAssist(); input.value = ""; location.hash = go.dataset.fgo; return; }
+    const c = e.target.closest("[data-ask]"); if (c) { ASSIST.lastVoice = false; input.value = TASK ? "" : c.dataset.ask; return ask(c.dataset.ask); }
     const o = e.target.closest("[data-open]"); if (o) { closeAssist(); input.value = ""; location.hash = "#/client/" + o.dataset.open; return; }
     const pk = e.target.closest("[data-pick]");
     if (pk) { const [k, id] = pk.dataset.pick.split(":"); if (ASSIST.pending) return ask(input.value, pk.dataset.pick); closeAssist(); input.value = ""; if (k === "c") location.hash = "#/client/" + id; else { UI.leads.q = clientName(getLead(id)); location.hash = "#/leads"; render(); } return; }

@@ -10,6 +10,7 @@ export function sanitizeClinicPortalNext(
     return CLINIC_PORTAL_DEFAULT;
   }
   const medixora = /^\/medixora-reports(\/[A-Za-z0-9-]*)?$/.test(trimmed);
+  if (trimmed === "/crm") return trimmed; // the clinic CRM
   if (!medixora && !trimmed.startsWith("/clinic/")) return CLINIC_PORTAL_DEFAULT;
   if (trimmed === "/clinic/login") return CLINIC_PORTAL_DEFAULT;
   return trimmed;

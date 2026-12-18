@@ -1674,7 +1674,7 @@
     },
     {
       "id": "CLINIC-CRM-SHARED",
-      "title": "The clinic CRM is staff-only and shares one live database: every record is saved on the server, other screens see changes within seconds, a clash never silently overwrites someone's work, numbers come from one server counter, a new client needs a first name (last name is optional and never nagged about), a lead becomes a client only after check-in, and crm.skinfitwellness.in opens it. The login is the existing clinic staff login; no patient data is stored in the code",
+      "title": "The clinic CRM is staff-only and shares one live database: every record is saved on the server, other screens see changes within seconds, a clash never silently overwrites someone's work, numbers come from one server counter, a new client needs a first name (last name is optional and never nagged about), a lead becomes a client only after check-in, and it opens at my.skinfitwellness.in/crm (crm.skinfitwellness.in also works if its DNS record is added). The login is the existing clinic staff login; no patient data is stored in the code",
       "source": "Founder, 17 December 2026: build the clinic CRM into the kAI server so everyone shares live data; crm.skinfitwellness.in",
       "checks": [
         { "type": "present", "file": "app/api/crm/save/route.ts", "pattern": "crmGuard" },
@@ -1683,13 +1683,14 @@
         { "type": "present", "file": "app/api/crm/next/route.ts", "pattern": "crmGuard" },
         { "type": "present", "file": "app/api/crm/import/route.ts", "pattern": "crmGuard" },
         { "type": "present", "file": "src/lib/crm/guard.ts", "pattern": "getDoctorPortalStaff" },
-        { "type": "present", "file": "app/clinic/crm/route.ts", "pattern": "getDoctorPortalStaff" },
+        { "type": "present", "file": "src/lib/crm/page.ts", "pattern": "getDoctorPortalStaff" },
+        { "type": "present", "file": "app/crm/route.ts", "pattern": "crmPage" },
         { "type": "present", "file": "src/lib/crm/rules.ts", "pattern": "A client needs a first name" },
         { "type": "present", "file": "src/lib/crm/store.ts", "pattern": "version = \\$\\{op\\.baseVersion\\}" },
         { "type": "present", "file": "middleware.ts", "pattern": "isCrmHost" },
         { "type": "present", "file": "crm/js/30-leads.js", "pattern": "Came to clinic" },
         { "type": "present", "file": "crm/js/20-appointments.js", "pattern": "has come to the clinic" },
-        { "type": "manual", "how": "After deploy and the DNS record: open crm.skinfitwellness.in, log in with the clinic staff login, do the one-time data import, then open the CRM on two computers; a status changed on one shows on the other within about 5 seconds." }
+        { "type": "manual", "how": "After deploy: open my.skinfitwellness.in/crm, log in with the clinic staff login, do the one-time data import, then open the CRM on two computers; a status changed on one shows on the other within about 5 seconds." }
       ]
     },
     {
@@ -1725,6 +1726,21 @@
         { "type": "present", "file": "crm/js/62-assist.js", "pattern": "/api/crm/transcribe" },
         { "type": "absent", "paths": ["crm/js/62-assist.js", "crm/js/06-nlu.js"], "pattern": "sk-[A-Za-z0-9]{20,}" },
         { "type": "manual", "how": "After deploy, with the OpenAI key on the server: on a client page tap the mic and say 'Is patient ne abhi tak kitne procedures le liye, kitne ki payment ho gyi aur kitna pending hai'; the box extends and shows procedures done, procedures billed, payment received and pending amount, matching the client page. Try a Hindi name, and a question typed in Devanagari." }
+      ]
+    },
+    {
+      "id": "CRM-VOICE-ACTIONS",
+      "title": "In the CRM search box a person can add a client or lead, book, move or cancel an appointment, check a patient in, create an invoice or record a payment by typing or speaking (Hindi, Hinglish, English). Missing details are asked one at a time. NOTHING is saved until the person says confirm or taps Confirm on a summary card; saying no or cancel saves nothing. Names are never guessed: several matches show a list, no match offers to add a new lead",
+      "source": "Founder, 18 December 2026: let the assistant do tasks by voice (add client, booking), ask for missing information, and take a confirmation before saving",
+      "checks": [
+        { "type": "present", "file": "app/api/crm/command/route.ts", "pattern": "crmGuard" },
+        { "type": "present", "file": "src/lib/crm/rules.ts", "pattern": "normalizeCommand" },
+        { "type": "present", "file": "crm/js/64-actions.js", "pattern": "doCommit" },
+        { "type": "present", "file": "crm/js/64-actions.js", "pattern": "data-fconfirm" },
+        { "type": "present", "file": "crm/js/64-actions.js", "pattern": "nextNo.\"invoice" },
+        { "type": "test", "file": "src/lib/crm/cmd.test.ts" },
+        { "type": "absent", "paths": ["crm/js/07-cmd.js", "crm/js/64-actions.js"], "pattern": "sk-[A-Za-z0-9]{20,}" },
+        { "type": "manual", "how": "After deploy: type 'Priya Francis ko kal 4 baje Dr Ruby ke saath acne ke liye book karo'; a summary card appears and nothing is saved until Confirm. Say a payment 'Mihira ne 5000 UPI se diye': card shows invoice, amount, method, what stays due. Say 'cancel' on a card: 'Okay, nothing was saved'. Try by voice with the mic: the assistant reads each question aloud and listens again." }
       ]
     },
     {

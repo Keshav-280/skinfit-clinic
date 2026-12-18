@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isCrmHost, isSameSite, newRecordProblem, parseOps, MAX_OPS_PER_REQUEST } from "@/src/lib/crm/rules";
+import { isCrmHost, isSameSite, newRecordProblem, normalizeCommand, parseOps, MAX_OPS_PER_REQUEST } from "@/src/lib/crm/rules";
 
 const put = (c: string, id: string, data: Record<string, unknown>, baseVersion = 0) => ({ c, id, op: "put", data, baseVersion });
 
@@ -68,5 +68,23 @@ describe("crm smart search: reading the model's answer", () => {
     for (let i = 0; i < 3; i++) expect(allowRequest(log, "u", 1000 + i, 3)).toBe(true);
     expect(allowRequest(log, "u", 1010, 3)).toBe(false);
     expect(allowRequest(log, "u", 62_000, 3)).toBe(true);
+  });
+});
+
+describe("crm normalizeCommand", () => {
+  it("keeps good values and drops everything else", () => {
+    const c = normalizeCommand({
+      intent: "book", reply_lang: "hl", name: "Priya <b>Sharma</b> 123", phone: "+91 98765-43210", date: "2026-12-19", time: "16:00", doctor: "Ruby",
+      items: [{ kind: "Procedure", name: "LHR", qty: 2, rate: "5000" }, { kind: "Weird", name: "", qty: 1 }], amount: "5k", method: "UPI", answer: "yes", status: "check-in",
+      discount: { type: "percent", value: 10 },
+    });
+    expect(c).toMatchObject({ intent: "book", lang: "hl", name: "Priya b Sharma b", phone: "9876543210", date: "2026-12-19", time: "16:00", method: "UPI", answer: "yes", status: "check-in", discount: { type: "percent", value: 10 } });
+    expect(c?.items).toEqual([{ kind: "Procedure", name: "LHR", qty: 2, rate: 5000 }]);
+  });
+  it("rejects bad dates, times, intents, methods and silly numbers", () => {
+    const c = normalizeCommand({ intent: "delete_everything", date: "tomorrow", time: "25:00", method: "bitcoin", status: "gone", amount: -5, phone: "12", items: "x", discount: { type: "free", value: 5 } });
+    expect(c).toMatchObject({ intent: "", date: "", time: "", method: "", status: "", amount: 0, phone: "", items: [], discount: null });
+    expect(normalizeCommand("nope")).toBeNull();
+    expect(normalizeCommand({ date: "2026-02-31" })?.date).toBe("");
   });
 });

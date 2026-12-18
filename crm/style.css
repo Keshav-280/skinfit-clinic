@@ -68,6 +68,11 @@ a{color:var(--brand)}
 .as-pick{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;border:0;background:none;text-align:left;padding:9px 6px;border-radius:10px;cursor:pointer;color:var(--ink)}
 .as-pick:hover{background:var(--brand-bg)}
 .as-pick small{color:var(--mute);margin-left:6px}
+.as-actions{display:flex;gap:8px;margin-top:12px}
+.as-warn{padding:8px 10px;border-radius:10px;background:var(--linen);color:var(--ink);margin:8px 0;font-size:13px}
+.as-note{display:block;color:var(--terra);margin-top:4px}
+.as-chips.row{flex-direction:row;flex-wrap:wrap}
+.as-chips.row .as-chip{padding:6px 12px}
 .as-think{display:flex;align-items:center;gap:10px;padding:12px 2px;color:var(--ink)}
 .as-dots{width:10px;height:10px;border-radius:50%;background:var(--brand);animation:asdot 1s ease-in-out infinite}
 @keyframes asdot{0%,100%{transform:scale(.6);opacity:.5}50%{transform:scale(1.2);opacity:1}}

@@ -133,6 +133,7 @@ export type Understanding = {
   phone: string;
   nameTokens: string[];
   list: boolean;
+  isCommand: boolean;
   source: "ai";
 };
 
@@ -156,6 +157,7 @@ export function normalizeUnderstanding(raw: unknown, original: string): Understa
     phone: phoneDigits.length >= 6 && phoneDigits.length <= 15 ? phoneDigits : "",
     nameTokens,
     list: raw.list === true,
+    isCommand: raw.is_command === true,
     source: "ai",
   };
 }
@@ -170,3 +172,96 @@ export function allowRequest(log: Map<string, number[]>, key: string, now: numbe
   recent.push(now); log.set(key, recent);
   return true;
 }
+
+/* ================= commands: add / book / move / cancel / invoice / payment ================= */
+
+export const CMD_INTENTS = [
+  "add_client", "add_lead", "add_person", "book", "reschedule", "cancel_appt", "set_status", "create_invoice", "record_payment",
+] as const;
+export const CMD_STATUSES = ["check-in", "engaged", "check-out", "no-show", "cancelled"] as const;
+export const CMD_METHODS = ["UPI", "Card", "Cash", "Cheque", "Online", "Other"] as const;
+export const APPT_TYPES = ["Consultation", "Procedure", "Counselling"] as const;
+export const ITEM_KINDS = ["Consultation", "Procedure", "Product", "Package", "Other"] as const;
+
+export type CommandItem = { kind: string; name: string; qty: number; rate: number };
+export type Command = {
+  intent: string;
+  lang: (typeof ASK_LANGS)[number];
+  name: string;
+  phone: string;
+  email: string;
+  gender: string;
+  kind: string;
+  appt_type: string;
+  appt_for: string;
+  doctor: string;
+  date: string;
+  time: string;
+  duration: number;
+  status: string;
+  items: CommandItem[];
+  discount: { type: "percent" | "amount"; value: number } | null;
+  amount: number;
+  full: boolean;
+  method: string;
+  invoice_no: string;
+  answer: string;
+  abort: boolean;
+  isQuestion: boolean;
+  source: "ai";
+};
+
+const str = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/[\u0000-\u001f]/g, " ").trim().slice(0, max) : "");
+const oneOf = (v: unknown, list: readonly string[]) => (typeof v === "string" && list.includes(v) ? v : "");
+const posNum = (v: unknown, max: number) => {
+  const n = typeof v === "number" ? v : typeof v === "string" ? parseFloat(v) : NaN;
+  return Number.isFinite(n) && n > 0 && n <= max ? Math.round(n * 100) / 100 : 0;
+};
+
+/** Cleans what the language model returned for a command. Anything unexpected is dropped. */
+export function normalizeCommand(raw: unknown): Command | null {
+  if (!isPlainObject(raw)) return null;
+  const realDay = (d: string) => { const t = Date.parse(d + "T00:00:00Z"); return !Number.isNaN(t) && new Date(t).toISOString().slice(0, 10) === d; };
+  const date = typeof raw.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(raw.date) && realDay(raw.date) ? raw.date : "";
+  const time = typeof raw.time === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(raw.time) ? raw.time : "";
+  const phoneDigits = typeof raw.phone === "string" ? raw.phone.replace(/\D/g, "") : "";
+  const items: CommandItem[] = Array.isArray(raw.items)
+    ? raw.items.filter(isPlainObject).slice(0, 8).map((it) => ({
+        kind: oneOf(it.kind, ITEM_KINDS) || "Other",
+        name: str(it.name, 80),
+        qty: Math.max(1, Math.min(99, Math.round(posNum(it.qty, 99)) || 1)),
+        rate: posNum(it.rate, 10_000_000),
+      })).filter((it) => it.name)
+    : [];
+  const d = isPlainObject(raw.discount) ? raw.discount : null;
+  const discount = d && (d.type === "percent" || d.type === "amount") && posNum(d.value, 10_000_000) ? { type: d.type as "percent" | "amount", value: posNum(d.value, d.type === "percent" ? 100 : 10_000_000) } : null;
+  const duration = Math.round(posNum(raw.duration, 480));
+  return {
+    intent: oneOf(raw.intent, CMD_INTENTS),
+    lang: (oneOf(raw.reply_lang, ASK_LANGS) || "en") as Command["lang"],
+    name: str(raw.name, 80).replace(/[^\p{L}\p{M}\s.'-]/gu, " ").replace(/\s+/g, " ").trim(),
+    phone: phoneDigits.length >= 10 && phoneDigits.length <= 13 ? phoneDigits.slice(-10) : "",
+    email: typeof raw.email === "string" && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(raw.email.trim()) ? raw.email.trim().toLowerCase().slice(0, 120) : "",
+    gender: oneOf(raw.gender, ["Female", "Male", "Other"]),
+    kind: oneOf(raw.kind, ["client", "lead"]),
+    appt_type: oneOf(raw.appt_type, APPT_TYPES),
+    appt_for: str(raw.appt_for, 80),
+    doctor: str(raw.doctor, 60),
+    date,
+    time,
+    duration: duration >= 5 ? duration : 0,
+    status: oneOf(raw.status, CMD_STATUSES),
+    items,
+    discount,
+    amount: posNum(raw.amount, 10_000_000),
+    full: raw.full === true,
+    method: oneOf(raw.method, CMD_METHODS),
+    invoice_no: str(raw.invoice_no, 30).replace(/[^0-9A-Za-z/-]/g, ""),
+    answer: oneOf(raw.answer, ["yes", "no"]),
+    abort: raw.abort === true,
+    isQuestion: raw.is_question === true,
+    source: "ai",
+  };
+}
+
+export const MAX_COMMAND_CONTEXT_NAMES = 150;

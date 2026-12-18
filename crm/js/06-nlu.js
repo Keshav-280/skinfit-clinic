@@ -110,7 +110,7 @@ const NLU = (() => {
   for (const [facet, words] of Object.entries(FACET_WORDS)) for (const w of words) FACET_CANON[canon(w)] = facet;
   const STOP = new Set(COMMON_STOP.map(canon));
   const PRON = new Set(PRONOUNS.map(canon));
-  const HINGLISH_MARKERS = new Set(W("ne ka ki ke ko kitne kitna kitni hai hain ho gyi gya gayi gaya batao bata bataiye dikhao liye le abhi tak aaj kal wala nahi kya kab kaun mein se par mujhe iska uska inka unka baaki baki pichle pichhle mahine hafte saal").map(canon));
+  const HINGLISH_MARKERS = new Set(W("ne ka ki ke ko kitne kitna kitni hai hain ho gyi gya gayi gaya batao bata bataiye dikhao liye le abhi tak aaj kal wala nahi kya kab kaun mein se par mujhe iska uska inka unka baaki baki pichle pichhle mahine hafte saal karo kardo banao bana naya nayi lagao baje shaam subah parso dopahar haan rehne diye").map(canon));
 
   function tokenize(text) {
     const t = asciiDigits(String(text)).toLowerCase().replace(/[₹]/g, " rupees ").replace(/[.,;:!?'"“”‘’()\[\]{}|/\\+*=<>_~`^%$#@&-]/g, " ").replace(/\s+/g, " ").trim();
@@ -153,5 +153,5 @@ const NLU = (() => {
     return { raw, lang, tokens, facets: [...facets], period, pronoun, phone, nameTokens, list };
   }
 
-  return { parse, skeleton, soundsLike, distance, isDev, canon, tokenize, romanize, fullKey };
+  return { parse, skeleton, soundsLike, distance, isDev, canon, tokenize, romanize, fullKey, isStopWord: (t) => STOP.has(canon(t)) };
 })();
