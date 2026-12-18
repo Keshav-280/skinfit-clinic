@@ -1,0 +1,34 @@
+import "server-only";
+import OpenAI from "openai";
+import { botSystemPrompt, normalizeBotAnswer, type BotAnswer, type ChatTurn } from "@/src/lib/wa/core";
+
+let cached: OpenAI | null = null;
+function client(): OpenAI | null {
+  const key = process.env.OPENAI_API_KEY?.trim();
+  if (!key) return null;
+  return (cached ??= new OpenAI({ apiKey: key, timeout: 20_000, maxRetries: 1 }));
+}
+
+const model = () => process.env.OPENAI_CHAT_MODEL?.trim() || "gpt-4o-mini";
+
+/** The bot's next message for this chat, or null when it cannot answer safely. */
+export async function botAnswer(knowledge: string, history: ChatTurn[]): Promise<BotAnswer | null> {
+  const ai = client();
+  if (!ai || !history.length) return null;
+  const today = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "full" }).format(new Date());
+  try {
+    const res = await ai.chat.completions.create({
+      model: model(),
+      temperature: 0.2,
+      response_format: { type: "json_object" },
+      messages: [
+        { role: "system", content: botSystemPrompt(knowledge, today) },
+        ...history.slice(-14).map((t) => ({ role: t.dir === "in" ? ("user" as const) : ("assistant" as const), content: t.text })),
+      ],
+    });
+    return normalizeBotAnswer(JSON.parse(res.choices[0]?.message?.content ?? "{}"));
+  } catch (e) {
+    console.error("[wa bot]", e instanceof Error ? e.message : e);
+    return null;
+  }
+}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 // @ts-expect-error plain .mjs build script
-import { generatedModuleSource } from "../../../crm/build.mjs";
+import { generatedLabSource, generatedLeadReaderSource, generatedModuleSource } from "../../../crm/build.mjs";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
@@ -8,6 +8,10 @@ describe("clinic CRM page", () => {
   it("the generated page matches its sources (run `node crm/build.mjs` after editing crm/)", () => {
     const onDisk = readFileSync(join(process.cwd(), "src/lib/crm/crmShell.generated.ts"), "utf8");
     expect(onDisk).toBe(generatedModuleSource());
+  });
+  it("the server's copy of the lead reader matches the screen's", () => {
+    expect(readFileSync(join(process.cwd(), "src/lib/wa/leadReader.generated.ts"), "utf8")).toBe(generatedLeadReaderSource());
+    expect(readFileSync(join(process.cwd(), "src/lib/wa/labShell.generated.ts"), "utf8")).toBe(generatedLabSource());
   });
   it("carries no patient data inside the code", () => {
     const html = readFileSync(join(process.cwd(), "src/lib/crm/crmShell.generated.ts"), "utf8");

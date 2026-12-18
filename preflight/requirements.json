@@ -1746,6 +1746,69 @@
       ]
     },
     {
+      "id": "WA-TEST-PAGE",
+      "title": "The WhatsApp bot, inbox, sheet sync and enquiry form are tried on a separate staff page with their own tables; they do not read or change CRM records",
+      "source": "Founder, 18 December 2026: don't merge with the CRM for now, test on a separate subpage first",
+      "checks": [
+        {
+          "type": "absent",
+          "paths": [
+            "src/lib/wa",
+            "app/api/whatsapp",
+            "app/api/leads"
+          ],
+          "pattern": "crm_records|crmApplyOps"
+        },
+        {
+          "type": "present",
+          "file": "app/whatsapp-test/route.ts",
+          "pattern": "getDoctorPortalStaff"
+        }
+      ]
+    },
+    {
+      "id": "WA-BOT-SAFETY",
+      "title": "The webhook accepts only signed or secret-key calls; the bot is off until staff turn it on, answers only from saved clinic information, never diagnoses or books; the enquiry form messages only with consent and is rate limited",
+      "source": "Founder, 18 December 2026",
+      "checks": [
+        {
+          "type": "present",
+          "file": "app/api/whatsapp/webhook/route.ts",
+          "pattern": "webhookAllowed"
+        },
+        {
+          "type": "present",
+          "file": "app/api/whatsapp/chats/route.ts",
+          "pattern": "crmGuard"
+        },
+        {
+          "type": "present",
+          "file": "app/api/whatsapp/chats/media/route.ts",
+          "pattern": "crmGuard"
+        },
+        {
+          "type": "present",
+          "file": "src/lib/wa/core.ts",
+          "pattern": "Never diagnose"
+        },
+        {
+          "type": "present",
+          "file": "app/api/leads/enquiry/route.ts",
+          "pattern": "e\\.whatsappOk"
+        },
+        {
+          "type": "present",
+          "file": "app/api/leads/enquiry/route.ts",
+          "pattern": "checkRateLimit"
+        },
+        {
+          "type": "present",
+          "file": "app/api/leads/sheet/route.ts",
+          "pattern": "LEAD_SHEET_KEY"
+        }
+      ]
+    },
+    {
       "id": "REMINDER-OPT-IN",
       "title": "Weekly reminders go only to patients who said yes in the popup or profile; Sunday 10 am IST; only pending items; says how to stop",
       "source": "25 Nov: 'keep Sunday 10 a.m.', 'don't send the mails to every user... a pop-up... only those users will get the reminders and emails'",
