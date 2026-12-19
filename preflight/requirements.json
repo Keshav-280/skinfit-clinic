@@ -1947,6 +1947,27 @@
           "file": "src/lib/staffReview/model.test.ts"
         }
       ]
+    },
+    {
+      "id": "SUGGESTED-SCORES",
+      "title": "The marking screen suggests a score from the number of marks and the area they cover (fixed draft rules, awaiting Dr. Ruby); staff still confirm every score; unmarked areas get no suggestion; the suggestion is kept with the review, not on the patient's scan",
+      "source": "19 Dec: 'do annotations and then based on number of concern and the area covered AI tells the predicted score'",
+      "checks": [
+        {
+          "type": "present",
+          "file": "public/skin-review-tool.html",
+          "pattern": "skin-review-suggest.js"
+        },
+        {
+          "type": "present",
+          "file": "src/lib/scanReview/review.ts",
+          "pattern": "sanitizeSuggestion"
+        },
+        {
+          "type": "test",
+          "file": "src/lib/staffReview/suggest.test.ts"
+        }
+      ]
     }
   ]
 }

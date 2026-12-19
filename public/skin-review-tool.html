@@ -93,6 +93,8 @@
       <span id="patient" style="font-weight:600"></span>
     </div>
     <h2>Scores (100 is best, 1 is worst)</h2>
+    <p style="margin:0 0 8px;font-size:12px;opacity:.75">"From marks" is a draft suggestion from the number of marks and the area they cover. Check it before using it.</p>
+    <button class="btn" id="faceBtn" style="margin-bottom:8px">Set face size on this photo</button>
     <div id="cards"></div>
     <h2>Note to the patient (optional)</h2>
     <textarea id="note" rows="3" maxlength="600" placeholder="Shown at the top of the report"></textarea>
@@ -126,6 +128,7 @@
     </div>
   </div>
 </div>
+<script src="/skin-review-suggest.js"></script>
 <script>
 const PARAMS = [
   { key: "active_acne",    label: "Active acne",      tool: "circle", color: "#ff5c61", hot: "q", r0: 20 },
@@ -188,7 +191,37 @@ async function api(path, opts) {
 const asServer = () => ({
   scores: ann.scores, confirmed: ann.confirmed, note: ann.note,
   shapes: ann.shapes,
+  faces: ann.faces,
+  suggestion: suggestionRecord(),
 });
+
+/* ---------- suggested scores ---------- */
+let faceMode = false;         // the next drag draws the face oval
+const photoSizes = () => Object.fromEntries(Object.entries(photos).map(([n, im]) => [n, { w: im.naturalWidth, h: im.naturalHeight }]));
+const suggestFor = (p) => SkinSuggest.suggest(scoreKey(p.key), ann.shapes.filter((s) => s.param === p.key), photoSizes(), ann.faces);
+function suggestionRecord() {
+  const scores = {};
+  let faceSet = true;
+  PARAMS.forEach((p) => {
+    const s = suggestFor(p);
+    if (!s) return;
+    scores[scoreKey(p.key)] = s.score;
+    if (s.usesArea && !s.faceSet) faceSet = false;
+  });
+  return { rules: SkinSuggest.RULES, faceSet, scores };
+}
+function suggestionLine(p) {
+  if (locked) return "";
+  const s = suggestFor(p);
+  if (!s) return `<div class="ref"><span>From marks: none yet</span></div>`;
+  const parts = [`${s.count} mark${s.count === 1 ? "" : "s"}`];
+  if (s.usesArea) parts.push(`${s.area}% of face${s.faceSet ? "" : " (face size guessed)"}`);
+  return `<div class="ref"><span><b>From marks: ${s.score}</b> | ${parts.join(", ")}${s.rough ? " | rough" : ""}</span><button class="btn use" data-v="${s.score}">Use</button></div>`;
+}
+function setFaceMode(on) {
+  faceMode = on; pending = null; drag = null;
+  $("faceBtn").textContent = on ? "Drag from one corner of the face to the other" : "Set face size on this photo";
+}
 function scheduleSave() {
   if (locked) return;
   setStatus("Saving...");
@@ -292,7 +325,13 @@ function draw() {
   ctx.filter = `brightness(${$("bright").value}) contrast(${$("contrast").value})`;
   ctx.drawImage(img, view.ox, view.oy, img.naturalWidth * view.s, img.naturalHeight * view.s);
   ctx.restore();
-  const tool = locked ? "none" : curTool();
+  const tool = locked || faceMode ? "none" : curTool();
+  const face = drag?.kind === "face" ? faceFromDrag(drag.a, drag.cur) : ann.faces?.[viewName];
+  if (face && !locked) {
+    const c = denorm(face.cx, face.cy), q = toScr(c.x, c.y);
+    ctx.beginPath(); ctx.ellipse(q.x, q.y, face.rx * img.naturalWidth * view.s, face.ry * img.naturalHeight * view.s, 0, 0, Math.PI * 2);
+    ctx.setLineDash([3, 6]); ctx.strokeStyle = "#ffffffaa"; ctx.lineWidth = 1.5; ctx.stroke(); ctx.setLineDash([]);
+  }
   const hot = tool === "eraser" && hover && !drag ? hitsAt(...Object.values(toScr(hover.x, hover.y)), 12, true)[0] : null;
   for (const sh of ann.shapes) if (visible(sh)) drawShape(sh, param(sh.param).color, hot && sh.id === hot.id);
   const p = param(activeKey);
@@ -326,6 +365,10 @@ function draw() {
     const s = toScr(hover.x, hover.y);
     ctx.beginPath(); ctx.arc(s.x, s.y, 12, 0, 7); ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.5; ctx.setLineDash([3, 3]); ctx.stroke(); ctx.setLineDash([]);
   }
+}
+function faceFromDrag(a, b) {
+  const n = norm((a.x + b.x) / 2, (a.y + b.y) / 2);
+  return { cx: n.x, cy: n.y, rx: Math.abs(b.x - a.x) / 2 / img.naturalWidth, ry: Math.abs(b.y - a.y) / 2 / img.naturalHeight };
 }
 function drawShape(sh, color, hot, preview) {
   ctx.lineWidth = hot ? 4.5 : 3; ctx.strokeStyle = hot ? "#fff" : color; ctx.lineJoin = "round"; ctx.lineCap = "round";
@@ -405,6 +448,7 @@ cv.addEventListener("pointerdown", (e) => {
   if (e.button !== 0) return;
   if (locked) return;
   const pt = toImg(sx, sy), tool = curTool();
+  if (faceMode) { drag = { kind: "face", a: pt, cur: pt }; return; }
   if (tool === "eraser") { drag = { kind: "erase", erased: [] }; eraseAt(sx, sy, true); return; }
   if (tool === "curve") { drag = { kind: "curve", pts: [pt], sx, sy, last: { sx, sy } }; return; }
   // circle and line: second click of a click-click shape finishes it right away
@@ -431,6 +475,11 @@ cv.addEventListener("pointerup", (e) => {
   if (!drag) return;
   const { sx, sy } = pos(e), d = drag; drag = null; cv.style.cursor = "crosshair";
   if (d.kind === "pan") return;
+  if (d.kind === "face") {
+    const face = faceFromDrag(d.a, d.cur);
+    if (face.rx > 0.08 && face.ry > 0.08) { ann.faces[viewName] = face; setFaceMode(false); renderCards(); scheduleSave(); }
+    draw(); return;
+  }
   if (d.kind === "erase") { if (d.erased.length) { pushUndo({ op: "del", shapes: d.erased }); scheduleSave(); } draw(); return; }
   if (d.kind === "curve") {
     if (d.pts.length >= 3) { const simple = simplify(d.pts, 1.2 / view.s); addShape({ type: "curve", param: activeKey, points: simple.map((q) => norm(q.x, q.y)) }); }
@@ -474,7 +523,7 @@ window.addEventListener("keydown", (e) => {
     return;
   }
   const k = e.key.toLowerCase();
-  if (k === "escape") { e.preventDefault(); if (!cancelInProgress()) undo(); return; }   // Esc: cancel what you are drawing, else undo
+  if (k === "escape") { e.preventDefault(); if (faceMode) { setFaceMode(false); return draw(); } if (!cancelInProgress()) undo(); return; }   // Esc: cancel what you are drawing, else undo
   if (k === "a") return showView("left");
   if (k === "s") return showView("front");
   if (k === "d") return showView("right");
@@ -534,8 +583,11 @@ function renderCards() {
       ${wrinkleAgeNote(p.key)}
       <div class="chips">${chips}</div>
       <div class="score"><input type="range" min="1" max="100" value="${Number.isFinite(v) ? v : 50}"><input type="number" min="1" max="100" placeholder="1-100" value="${Number.isFinite(v) ? v : ""}"></div>
-      <div class="ref"><span>AI: ${Number.isFinite(ai) ? ai : "-"}</span><span>Last sent: ${Number.isFinite(prev) ? prev : "-"}</span>${data.machine ? `<span title="In-clinic machine, ${data.machine.scannedAt}">Medixora: ${Number.isFinite(clinic) ? clinic : "-"}</span>` : ""}<button class="btn confirm">Confirm</button></div>`;
+      <div class="ref"><span>AI: ${Number.isFinite(ai) ? ai : "-"}</span><span>Last sent: ${Number.isFinite(prev) ? prev : "-"}</span>${data.machine ? `<span title="In-clinic machine, ${data.machine.scannedAt}">Medixora: ${Number.isFinite(clinic) ? clinic : "-"}</span>` : ""}<button class="btn confirm">Confirm</button></div>
+      ${suggestionLine(p)}`;
     el.addEventListener("click", (e) => {
+      const use = e.target.closest(".use");
+      if (use) { if (!locked) set(use.dataset.v); return; }
       if (e.target.closest(".confirm")) { if (locked || !Number.isFinite(ann.scores[key])) return; ann.confirmed[key] = !ann.confirmed[key]; mark(); scheduleSave(); return; }
       if (e.target.closest(".chip")) { activeKey = p.key; setTool(e.target.closest(".chip").dataset.t); return; }
       if (activeKey === p.key) return;
@@ -614,7 +666,9 @@ window.addEventListener("beforeunload", (e) => { if ($("status").textContent ===
     });
     // Saved markings call the area "area" once submitted; the screen calls it "param".
     const shapes = (draft.shapes || []).map((s) => ({ ...s, id: s.id || uid(), param: s.param || (s.area === "acne_scar" ? "acne_scars" : s.area) }));
-    ann = { scores, confirmed, shapes, note: draft.note || "" };
+    ann = { scores, confirmed, shapes, note: draft.note || "", faces: draft.faces || {} };
+    $("faceBtn").disabled = locked;
+    $("faceBtn").onclick = (e) => { e.currentTarget.blur(); setFaceMode(!faceMode); draw(); };
     $("patient").textContent = data.patientName + (data.age ? `, ${data.age}` : "");
     $("note").value = ann.note; $("note").disabled = locked;
     $("retake").disabled = locked;

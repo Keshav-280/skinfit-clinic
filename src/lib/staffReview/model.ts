@@ -95,6 +95,23 @@ export function sanitizeShapes(raw: unknown): StaffShape[] {
   return out;
 }
 
+/**
+ * What the marking screen suggested from the marks, kept beside the review (never shown to the
+ * patient) so the suggestion rules can be checked against the scores staff actually gave.
+ */
+export function sanitizeSuggestion(raw: unknown) {
+  if (!raw || typeof raw !== "object") return null;
+  const o = raw as { rules?: unknown; faceSet?: unknown; scores?: unknown };
+  const given = (o.scores && typeof o.scores === "object" ? o.scores : {}) as Record<string, unknown>;
+  const scores: Partial<StaffScores> = {};
+  for (const area of STAFF_AREAS) {
+    const v = score(given[area.key]);
+    if (v != null) scores[area.key] = v;
+  }
+  if (!Object.keys(scores).length) return null;
+  return { rules: typeof o.rules === "string" ? o.rules.slice(0, 20) : "", faceSet: o.faceSet === true, scores };
+}
+
 /** All six scores as whole numbers from 1 to 100, or null with the missing areas named. */
 export function readSixScores(raw: unknown): { scores: StaffScores } | { missing: string[] } {
   const o = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;

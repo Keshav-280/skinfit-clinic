@@ -32,6 +32,7 @@ import {
   readStaffReview,
   REVIEW_HOURS,
   sanitizeShapes,
+  sanitizeSuggestion,
   type EyeMark,
   STAFF_AREAS,
   VIEWS,
@@ -349,6 +350,7 @@ export async function submitStaffReview(opts: {
   scores: unknown;
   shapes: unknown;
   note: unknown;
+  suggestion?: unknown;
 }): Promise<{ scanId: number; announce: () => Promise<void> }> {
   if (!UUID.test(opts.id)) throw new ReviewError("Scan not found.");
   const reviewer = opts.reviewer.trim().slice(0, 80);
@@ -420,7 +422,7 @@ export async function submitStaffReview(opts: {
 
   // The model's analysis stays in `package`, to compare with the staff scores later.
   await db.execute(
-    sql`UPDATE scan_reviews SET status = 'approved', scan_id = ${scanId}, submitted = ${JSON.stringify(submitted)}::jsonb,
+    sql`UPDATE scan_reviews SET status = 'approved', scan_id = ${scanId}, submitted = ${JSON.stringify({ ...submitted, suggestion: sanitizeSuggestion(opts.suggestion) })}::jsonb,
           draft = NULL, reviewer = ${reviewer}, reviewed_at = now() WHERE id = ${opts.id}`
   );
   if (claimed.job_id) {

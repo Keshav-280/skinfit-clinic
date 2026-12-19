@@ -42,6 +42,7 @@ export async function POST(req: Request, ctx: Ctx) {
         scores: body.scores,
         shapes: body.shapes,
         note: body.note,
+        suggestion: body.suggestion,
       });
       console.info("staff review submitted", { reviewId: id, scanId });
       // The written report takes a few minutes; the patient is told once it is there.
