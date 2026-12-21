@@ -15,7 +15,7 @@ const easeOut = [0.22, 1, 0.36, 1] as const;
 
 const LABEL = "mb-1 block text-[13px] font-semibold text-[#1E1B31] sm:mb-2 sm:text-sm";
 const INPUT =
-  "w-full rounded-lg border border-transparent bg-[#F0EAE2] px-3.5 py-2.5 text-sm text-[#1E1B31] outline-none sm:px-4 sm:py-3.5 sm:text-[15px] transition placeholder:text-[#5B66A1] focus:border-[#1E1B31]/30 focus:ring-2 focus:ring-[#1E1B31]/15";
+  "w-full rounded-lg border border-transparent bg-[#F0EAE2]/80 px-3.5 py-2.5 text-sm text-[#1E1B31] outline-none sm:px-4 sm:py-3.5 sm:text-[15px] transition placeholder:text-[#5B66A1] focus:border-[#1E1B31]/30 focus:ring-2 focus:ring-[#1E1B31]/15";
 const ERROR =
   "rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800";
 const EYE_BTN =
@@ -529,71 +529,58 @@ export function LoginForm({ phoneLoginEnabled }: { phoneLoginEnabled: boolean })
   const isSignIn = mode === "signin";
 
   return (
-    <div className="flex min-h-screen flex-col lg:flex-row">
+    <div className="relative min-h-screen overflow-hidden bg-[#EEEBF3] text-[#1E1B31]">
       {introShowing ? (
         <LoginIntroSplash onDone={() => setIntroShowing(false)} />
       ) : null}
 
-      {/* Visual panel - photo. Mobile: hero on top with curved base. Desktop: right half. */}
-      <div className="relative order-1 h-[21vh] min-h-[132px] w-full overflow-hidden lg:h-auto lg:min-h-screen lg:w-1/2">
-        <motion.div
-          initial={{ opacity: 0, scale: 1.04 }}
-          animate={introShowing ? {} : { opacity: 1, scale: 1 }}
-          transition={{ duration: 0.7, ease: easeOut }}
-          className="absolute inset-0"
-        >
+      {/* Full-screen picture. On desktop the phone and the model sit on the left and the card on the right. */}
+      <motion.div
+        initial={{ opacity: 0, scale: 1.03 }}
+        animate={introShowing ? {} : { opacity: 1, scale: 1 }}
+        transition={{ duration: 0.7, ease: easeOut }}
+        className="absolute inset-0"
+        aria-hidden
+      >
+        <Image
+          src="/branding/login-hero.jpg"
+          alt=""
+          fill
+          priority
+          sizes="100vw"
+          className="object-cover object-[30%_center] lg:object-center"
+        />
+        <div className="absolute inset-0 bg-white/25 lg:bg-transparent" />
+      </motion.div>
+
+      <div className="absolute left-5 top-4 z-10 lg:left-10 lg:top-8">
+        <motion.div layoutId="app-logo" transition={{ duration: 0.6, ease: easeOut }}>
           <Image
-            src="https://images.unsplash.com/photo-1570172619644-dfd03ed5d881?w=1400&q=80&auto=format&fit=crop"
-            alt="Skincare treatment at SkinFit Wellness"
-            fill
+            src="/branding/skinfit-wellness-logo.svg"
+            alt="SkinFit Wellness"
+            width={560}
+            height={135}
             priority
-            sizes="(max-width: 1024px) 100vw, 50vw"
-            className="object-cover object-[center_40%] lg:object-center"
+            className="h-7 w-auto max-w-[10rem] lg:h-10 lg:max-w-[14rem]"
           />
-          {/* Scrim for text legibility - top on mobile, bottom on desktop */}
-          <div className="absolute inset-0 bg-gradient-to-b from-[#1E1B31]/75 via-[#1E1B31]/10 to-transparent lg:bg-gradient-to-t lg:from-[#1E1B31]/80 lg:via-[#1E1B31]/10 lg:to-[#1E1B31]/25" />
         </motion.div>
-
-        {/* Brand + tagline overlay */}
-        <div className="absolute inset-x-0 top-0 z-10 flex flex-col items-center px-6 pt-3 text-center lg:inset-auto lg:bottom-0 lg:left-0 lg:right-0 lg:items-start lg:p-12 lg:text-left">
-          <motion.div layoutId="app-logo" transition={{ duration: 0.6, ease: easeOut }}>
-            <Image
-              src="/branding/skinfit-wellness-logo.svg"
-              alt="SkinFit Wellness"
-              width={560}
-              height={135}
-              priority
-              className="h-7 w-auto max-w-[10rem] brightness-0 invert lg:h-11 lg:max-w-[15rem]"
-            />
-          </motion.div>
-          <motion.p
-            initial={{ opacity: 0, y: 8 }}
-            animate={introShowing ? {} : { opacity: 1, y: 0 }}
-            transition={{ duration: 0.5, delay: 0.15, ease: easeOut }}
-            className="font-tenor mt-1.5 max-w-xs text-xs font-medium text-white/85 lg:mt-4 lg:max-w-md lg:text-xl lg:leading-relaxed"
-          >
-            Because your skin deserves the best care.
-          </motion.p>
-        </div>
-
-        {/* Concave white base - mobile only, echoes the reference curve */}
-        <div className="pointer-events-none absolute -bottom-2 left-1/2 z-20 h-6 w-[160%] -translate-x-1/2 rounded-[100%] bg-white lg:hidden" />
       </div>
 
-      {/* Form panel - left on desktop, below the hero on mobile */}
+      {/* The login card */}
+      <div className="relative z-10 flex min-h-screen items-center justify-center px-4 pb-8 pt-20 lg:justify-end lg:px-0 lg:pb-8 lg:pr-[7vw] lg:pt-8">
       <motion.div
         initial={{ opacity: 0, y: 16 }}
         animate={introShowing ? {} : { opacity: 1, y: 0 }}
         transition={{ duration: 0.6, delay: 0.1, ease: easeOut }}
-        className="order-2 flex flex-1 items-start justify-center bg-[#FAF8F5] px-6 pb-6 pt-4 text-[#1E1B31] lg:min-h-screen lg:items-center lg:py-12"
+        className="w-full max-w-md overflow-y-auto rounded-3xl border border-white/70 bg-white/55 p-6 shadow-[0_24px_70px_rgba(36,42,95,0.18)] backdrop-blur-xl sm:p-8 lg:max-h-[calc(100vh-4rem)]"
       >
         <div className="w-full max-w-md">
         {isSignIn ? (
-          <div className="mb-2 lg:mb-8">
-            <h1 className="font-headline text-xl font-bold tracking-tight text-[#1E1B31] lg:text-3xl">
+          <div className="mb-4 text-center lg:mb-6">
+            <h1 className="font-headline text-2xl font-bold tracking-tight text-[#1E1B31] lg:text-4xl">
               Welcome back
             </h1>
-            <p className="mt-0.5 text-[13px] text-[#5B66A1] lg:mt-2 lg:text-[15px]">
+            <p className="mt-1 text-[14px] text-[#5B66A1] lg:mt-2 lg:text-[16px]">
               Glad to see you, Again!
             </p>
           </div>
@@ -620,7 +607,7 @@ export function LoginForm({ phoneLoginEnabled }: { phoneLoginEnabled: boolean })
           <>
             <Link
               href="/intake"
-              className="mb-1 flex w-full items-center justify-center gap-2 rounded-xl bg-[#1E1B31] py-3 text-sm font-bold text-white transition hover:bg-[#242A5F]"
+              className="mb-1 flex w-full items-center justify-center gap-2 rounded-full bg-[#1E1B31] py-3 text-sm font-bold text-white transition hover:bg-[#242A5F]"
             >
               <ClipboardList className="h-4 w-4" aria-hidden />
               Fill patient form
@@ -1195,6 +1182,7 @@ export function LoginForm({ phoneLoginEnabled }: { phoneLoginEnabled: boolean })
         </p>
         </div>
       </motion.div>
+      </div>
     </div>
   );
 }
