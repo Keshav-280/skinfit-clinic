@@ -85,8 +85,15 @@ function catForm({ item }) {
   const m = openModal(`<h2>${item ? "Edit" : "New"} ${proc ? "procedure" : "product"}</h2><form id="ct" novalidate>${fld({ name: "name", label: "Name", value: x.name, req: 1 })}
   <div class="grid3">${proc ? fld({ name: "code", label: "Code", value: x.code }) : fld({ name: "category", label: "Category", value: x.category, attrs: 'list="dl-cat"' })}${fld({ name: "price", label: "Price (₹)", type: "number", value: x.price ?? "", req: 1, attrs: 'step="0.01"' })}${fld({ name: "taxPercent", label: "GST %", value: x.taxPercent ?? 0, options: [0, 5, 12, 18, 28] })}</div>
   <div class="grid3">${proc ? fld({ name: "sessions", label: "Sessions in a course", type: "number", value: x.sessions || 1 }) : fld({ name: "unit", label: "Unit (box, bottle…)", value: x.unit })}${proc ? "" : fld({ name: "hsn", label: "HSN code", value: x.hsn })}${proc ? "" : fld({ name: "threshold", label: "Reorder level", type: "number", value: (DB.stock.find((s) => s.id === x.id) || {}).threshold || 0 })}${fld({ name: "status", label: "Status", value: x.status || "active", options: [["active", "Active"], ["inactive", "Inactive"]] })}</div>
-  <div class="actions"><button type="button" class="btn" data-act="close">Cancel</button><button class="btn primary" type="submit">Save</button></div></form><datalist id="dl-cat"><option value="medicine"><option value="skin care"><option value="consumable"></datalist>`, "narrow");
+  <div class="actions">${item ? `<button type="button" class="btn danger" id="ct-del" style="margin-right:auto">Delete</button>` : ""}<button type="button" class="btn" data-act="close">Cancel</button><button class="btn primary" type="submit">Save</button></div></form><datalist id="dl-cat"><option value="medicine"><option value="skin care"><option value="consumable"></datalist>`, "narrow");
   const f = $("#ct", m);
+  if (item) $("#ct-del", m).onclick = () => {
+    const stockLeft = proc ? 0 : (() => { const s = DB.stock.find((y) => y.id === item.id); return s ? s.batches.reduce((t, b) => t + num(b.qty), 0) : 0; })();
+    confirmBox(`Delete ${item.name}? Invoices already made keep it. To only hide it from new invoices, set Status to Inactive instead.${stockLeft > 0 ? ` It still has ${stockLeft} in stock, which will be removed too.` : ""}`, () => {
+      if (proc) DB.procedures = DB.procedures.filter((y) => y.id !== item.id); else { DB.products = DB.products.filter((y) => y.id !== item.id); DB.stock = DB.stock.filter((y) => y.id !== item.id); }
+      save(); closeModal(); toast("Deleted"); render();
+    });
+  };
   f.onsubmit = (e) => {
     e.preventDefault(); clearErrs(f); const d = readForm(f); if (!d.name) return setErr(f, "name", "Name is required"); if (d.price === "" || num(d.price) < 0) return setErr(f, "price", "Enter the price");
     if (proc) { const rec = item || { id: uid("pr") }; Object.assign(rec, { name: d.name, code: d.code, price: num(d.price), taxPercent: num(d.taxPercent), sessions: num(d.sessions) || 1, status: d.status }); if (!item) DB.procedures.push(rec); }

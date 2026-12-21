@@ -43,10 +43,13 @@ function ix() {
   const I = { client: new Map(DB.clients.map((c) => [c.id, c])), lead: new Map(DB.leads.map((l) => [l.id, l])), staff: new Map(DB.staff.map((s) => [s.id, s])), inv: new Map(DB.invoices.map((i) => [i.id, i])), paid: new Map(), invByClient: new Map(), apptByClient: new Map(), apptByLead: new Map(), payByInv: new Map() };
   for (const p of DB.payments) if (p.status === "success") { I.paid.set(p.invoiceId, (I.paid.get(p.invoiceId) || 0) + p.amount); }
   for (const p of DB.payments) { if (!I.payByInv.has(p.invoiceId)) I.payByInv.set(p.invoiceId, []); I.payByInv.get(p.invoiceId).push(p); }
-  for (const i of DB.invoices) { if (!I.invByClient.has(i.clientId)) I.invByClient.set(i.clientId, []); I.invByClient.get(i.clientId).push(i); }
+  // An invoice whose only payments were cancelled was itself cancelled (made by mistake): it counts as nothing, anywhere.
+  I.void = new Set(); for (const [id, ps] of I.payByInv) if (ps.some((p) => p.status === "cancelled") && !ps.some((p) => p.status === "success")) I.void.add(id);
+  for (const i of DB.invoices) { if (I.void.has(i.id)) continue; if (!I.invByClient.has(i.clientId)) I.invByClient.set(i.clientId, []); I.invByClient.get(i.clientId).push(i); }
   for (const a of DB.appointments) { const m = a.clientId ? I.apptByClient : I.apptByLead; const k = a.clientId || a.leadId; if (!m.has(k)) m.set(k, []); m.get(k).push(a); }
   IX = I; return I;
 }
+const liveInvoices = () => DB.invoices.filter((i) => !ix().void.has(i.id));
 const clientName = (c) => (c ? [c.firstName, c.lastName].filter(Boolean).join(" ") : "");
 const getClient = (id) => ix().client.get(id);
 const getLead = (id) => ix().lead.get(id);
@@ -139,7 +142,7 @@ const stTag = (s) => `<span class="st st-${s}">${esc(STATUS_LABEL[s] || s)}</spa
 
 /* ================= UI plumbing ================= */
 const ACT = {}; // click actions: data-act="name"
-const UI = { appt: { view: "calendar", cal: "day", date: null, staffs: [], types: [], statuses: [], q: "", from: "", to: "", page: 0 }, clients: { q: "", filter: "", sort: "created", dir: -1, page: 0 }, bill: { q: "", status: "", from: "", to: "", page: 0 }, leads: { q: "", source: "" }, rev: null, cat: { tab: "procedures", q: "", page: 0 }, pharm: { tab: "stock", flag: "", q: "", page: 0, open: {} }, pk: { tab: "sold" } };
+const UI = { appt: { view: "calendar", cal: "day", date: null, staffs: [], types: [], statuses: [], q: "", from: "", to: "", page: 0 }, clients: { q: "", filter: "", sort: "created", dir: -1, page: 0 }, bill: { q: "", status: "", from: "", to: "", page: 0 }, leads: { q: "", source: "" }, rev: null, cat: { tab: "procedures", q: "", page: 0 }, pharm: { tab: "stock", flag: "", q: "", page: 0, open: {} }, pk: { tab: "sold" }, emp: { preset: "month" } };
 function toast(msg, err) { const t = document.createElement("div"); t.className = "toast" + (err ? " err" : ""); t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), err ? 4200 : 2400); }
 let modalEl = null;
 function openModal(html, cls = "") {
@@ -160,12 +163,28 @@ function confirmBox(msg, onYes, yes = "Delete") {
 }
 ACT.close = () => closeModal();
 
+/* 12-hour time picker: three drop-downs (hour, minutes, AM/PM) that keep a 24-hour HH:MM value in a hidden box */
+function t12Html(name, value, attrs = "") {
+  const [H, M] = String(value || "10:00").split(":").map(Number), h = H % 12 || 12, pm = H >= 12;
+  const mins = [...new Set([...Array(12)].map((_, i) => i * 5).concat([M]))].sort((a, b) => a - b);
+  return `<span class="t12"><select data-th aria-label="Hour">${[...Array(12)].map((_, i) => `<option value="${i + 1}" ${i + 1 === h ? "selected" : ""}>${i + 1}</option>`).join("")}</select><b>:</b><select data-tm aria-label="Minutes">${mins.map((m) => `<option value="${m}" ${m === M ? "selected" : ""}>${String(m).padStart(2, "0")}</option>`).join("")}</select><select data-tp aria-label="AM or PM"><option ${pm ? "" : "selected"}>AM</option><option ${pm ? "selected" : ""}>PM</option></select><input type="hidden" ${name ? `name="${name}"` : ""} value="${String(H).padStart(2, "0")}:${String(M).padStart(2, "0")}" ${attrs}></span>`;
+}
+function t12Set(hidden, value) { const g = hidden.closest(".t12"), [H, M] = value.split(":").map(Number); hidden.value = value; $("[data-th]", g).value = H % 12 || 12; $("[data-tm]", g).value = M; $("[data-tp]", g).value = H >= 12 ? "PM" : "AM"; }
+function t12Disable(root, off) { $$(".t12", root).forEach((g) => { $$("select,input", g).forEach((x) => (x.disabled = off)); }); }
+document.addEventListener("change", (e) => {
+  const g = e.target.closest(".t12"); if (!g || !e.target.matches("select")) return;
+  let h = +$("[data-th]", g).value % 12; if ($("[data-tp]", g).value === "PM") h += 12;
+  const hidden = $("input[type=hidden]", g); hidden.value = String(h).padStart(2, "0") + ":" + String(+$("[data-tm]", g).value).padStart(2, "0");
+  hidden.dispatchEvent(new Event("input", { bubbles: true })); hidden.dispatchEvent(new Event("change", { bubbles: true }));
+});
+
 /* form builders */
 function fld(o) {
   const { name, label, type = "text", value = "", req, options, cls = "", attrs = "", hint } = o;
   const v = value ?? "";
   let inner;
-  if (options) {
+  if (type === "time12") inner = t12Html(name, v, attrs);
+  else if (options) {
     inner = `<select name="${name}" ${attrs}>${options.map((x) => { const [val, lab] = Array.isArray(x) ? x : [x, x]; return `<option value="${esc(val)}" ${String(val) === String(v) ? "selected" : ""}>${esc(lab)}</option>`; }).join("")}</select>`;
   } else if (type === "textarea") inner = `<textarea name="${name}" ${attrs}>${esc(v)}</textarea>`;
   else inner = `<input name="${name}" type="${type}" value="${esc(v)}" ${attrs}>`;

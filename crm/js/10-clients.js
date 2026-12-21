@@ -1,5 +1,7 @@
 "use strict";
 /* ================= clients: list, profile, form ================= */
+const CLIENT_TYPES = ["In-house", "Referral", "Lead", "Walk-in"];
+const typeTag = (c) => (c.clientType ? `<span class="tag">${esc(c.clientType)}</span>` : "");
 function pageClients() {
   const U = UI.clients, I = ix();
   const stats = new Map(DB.clients.map((c) => [c.id, clientStats(c.id)]));
@@ -7,6 +9,7 @@ function pageClients() {
   const q = U.q.toLowerCase(), qd = digits(U.q);
   if (q) rows = rows.filter(({ c }) => clientName(c).toLowerCase().includes(q) || (qd.length > 2 && digits(c.phone).includes(qd)) || c.no.toLowerCase().includes(q));
   const now = Date.now();
+  if (U.kind) rows = rows.filter(({ c }) => (c.clientType || "none") === U.kind);
   if (U.filter === "pending") rows = rows.filter((r) => r.s.pending > 0.5);
   if (U.filter === "recent") rows = rows.filter((r) => r.s.last && now - new Date(r.s.last) < 30 * 864e5);
   const key = { name: (r) => clientName(r.c).toLowerCase(), created: (r) => r.c.createdAt, last: (r) => r.s.last, pending: (r) => r.s.pending, billed: (r) => r.s.billed, visits: (r) => r.s.visits }[U.sort] || ((r) => r.c.createdAt);
@@ -27,9 +30,10 @@ function pageClients() {
   <div class="cal-bar">
     <div class="search">${ICON.search}<input id="cl-q" placeholder="Search name, phone or ID" value="${esc(U.q)}"></div>
     ${seg("clfilter", [["", "All", "users"], ["pending", "Has pending payment", "wallet"], ["recent", "Visited in last 30 days", "clock"]], U.filter || "", "clfilter")}
+    <select class="sel" data-ui="clients.kind" aria-label="Client type"><option value="">All client types</option>${CLIENT_TYPES.map((t) => `<option ${U.kind === t ? "selected" : ""}>${t}</option>`).join("")}<option value="none" ${U.kind === "none" ? "selected" : ""}>Not set</option></select>
   </div>
   <div class="tw"><table class="t"><thead><tr>${th("created", "ID")}${th("name", "Client")}${th("last", "Last visit")}<th>Next appointment</th>${th("visits", "Visits", "num")}${th("billed", "Billed", "num")}<th class="num">Paid</th>${th("pending", "Pending", "num")}</tr></thead><tbody>
-  ${slice.map(({ c, s }) => `<tr class="row ${s.pending > 0.5 ? "warn" : ""}" data-go="#/client/${c.id}"><td>${esc(c.no)}</td><td><div class="person"><span class="avatar">${c.photo ? `<img src="${c.photo}" alt="">` : esc(initials(clientName(c)))}</span><span>${esc(clientName(c))}<small>${esc(c.phone)}</small></span></div></td><td>${s.last ? fmtDate(s.last) : '<span class="muted">—</span>'}</td><td>${s.next ? fmtDate(s.next) : '<span class="muted">—</span>'}</td><td class="num">${s.visits}</td><td class="num">${inr0(s.billed)}</td><td class="num">${inr0(s.paid)}</td><td class="num">${s.pending > 0.5 ? `<b style="color:var(--red)">${inr0(s.pending)}</b>` : inr0(0)}</td></tr>`).join("") || `<tr><td colspan="8"><div class="empty"><b>No clients match</b>Clear the search or filter.</div></td></tr>`}
+  ${slice.map(({ c, s }) => `<tr class="row ${s.pending > 0.5 ? "warn" : ""}" data-go="#/client/${c.id}"><td>${esc(c.no)}</td><td><div class="person"><span class="avatar">${c.photo ? `<img src="${c.photo}" alt="">` : esc(initials(clientName(c)))}</span><span>${esc(clientName(c))}${c.clientType ? " " + typeTag(c) : ""}${teamNames(c).length ? " " + teamTags(c) : ""}<small>${esc(c.phone)}</small></span></div></td><td>${s.last ? fmtDate(s.last) : '<span class="muted">—</span>'}</td><td>${s.next ? fmtDate(s.next) : '<span class="muted">—</span>'}</td><td class="num">${s.visits}</td><td class="num">${inr0(s.billed)}</td><td class="num">${inr0(s.paid)}</td><td class="num">${s.pending > 0.5 ? `<b style="color:var(--red)">${inr0(s.pending)}</b>` : inr0(0)}</td></tr>`).join("") || `<tr><td colspan="8"><div class="empty"><b>No clients match</b>Clear the search or filter.</div></td></tr>`}
   </tbody></table></div>${pager(rows.length, U.page, per, "clients")}`;
 }
 ACT.sortclients = (el) => { const U = UI.clients; U.dir = U.sort === el.dataset.k ? -U.dir : 1; U.sort = el.dataset.k; U.page = 0; render(); };
@@ -41,7 +45,7 @@ document.addEventListener("input", (e) => { if (e.target.id === "cl-q") { UI.cli
 /* ---------- client form ---------- */
 function clientForm({ client, lead, then }) {
   const c = client || {};
-  const src = lead ? { firstName: lead.firstName, lastName: lead.lastName, phone: lead.phone, email: lead.email, source: lead.source, salesPerson: lead.salesPerson, notes: lead.notes } : {};
+  const src = lead ? { firstName: lead.firstName, lastName: lead.lastName, phone: lead.phone, email: lead.email, source: lead.source, salesPerson: lead.salesPerson, notes: lead.notes, clientType: "Lead" } : {};
   const v = (k, d = "") => (c[k] !== undefined && c[k] !== "" ? c[k] : src[k] !== undefined ? src[k] : d);
   const a = c.address || {};
   const hin = Number(c.heightIn) || 0, ft = hin ? Math.floor(hin / 12) : "", inch = hin ? Math.round(hin % 12) : "";
@@ -62,7 +66,8 @@ function clientForm({ client, lead, then }) {
     <div class="grid2">${fld({ name: "locality", label: "Area / locality", value: a.locality })}${fld({ name: "city", label: "City", value: a.city })}</div>
     <div class="grid3">${fld({ name: "state", label: "State", value: a.state })}${fld({ name: "country", label: "Country", value: a.country || "India" })}${fld({ name: "pin", label: "Pin code", value: a.pin })}</div>
     <h4 style="margin:18px 0 0">How they found us</h4>
-    <div class="grid3">${fld({ name: "source", label: "Source (social media / walk-in…)", value: v("source"), attrs: 'list="dl-sources"' })}${fld({ name: "salesPerson", label: "Sales person", value: v("salesPerson"), attrs: 'list="dl-staff"' })}${fld({ name: "referredBy", label: "Referred by", value: v("referredBy") })}</div>
+    <div class="grid4">${fld({ name: "source", label: "Source (social media / walk-in…)", value: v("source"), attrs: 'list="dl-sources"' })}${fld({ name: "clientType", label: "Client type", value: v("clientType"), options: [["", "Not set"], ...CLIENT_TYPES] })}${fld({ name: "salesPerson", label: "Sales person", value: v("salesPerson"), attrs: 'list="dl-staff"' })}${fld({ name: "referredBy", label: "Referred by", value: v("referredBy") })}</div>
+    <h4 style="margin:18px 0 8px">Doctors / therapists (choose one or more)</h4><div class="pills" style="margin-bottom:14px">${staffList().map((s) => `<label class="pillchk"><input type="checkbox" name="team:${s.id}" ${(c.team || []).includes(s.id) ? "checked" : ""}><span>${esc(s.name)}</span></label>`).join("")}</div>
     ${fld({ name: "gstin", label: "Customer GSTIN (for invoices)", value: c.gstin })}
     ${fld({ name: "medicalHistory", label: "Medical history", type: "textarea", value: c.medicalHistory })}
     ${fld({ name: "notes", label: "Notes", type: "textarea", value: v("notes") })}
@@ -93,6 +98,8 @@ function clientForm({ client, lead, then }) {
     let no = ""; if (!c.id) { try { no = "SFV" + (await nextNo("client")); } catch (er) { sbtn.disabled = false; return toast("Could not get a client number. Check the connection and try again.", true); } }
     const rec = c.id ? c : { id: lead ? lead.id : uid("c"), no, createdAt: new Date().toISOString(), events: [], tags: [] };
     Object.assign(rec, { firstName: d.firstName, lastName: d.lastName, gender: d.gender, dob: d.dob, yob: d.dob ? "" : d.age ? String(new Date().getFullYear() - +d.age) : "", phone: d.phone, phone2: d.phone2, email: d.email, occupation: d.occupation, heightIn: d.ft || d.inch ? num(d.ft) * 12 + num(d.inch) : "", weight: d.weight, bmi: d.bmi, tags: d.tags.split(",").map((s) => s.trim()).filter(Boolean), address: { flat: d.flat, locality: d.locality, city: d.city, state: d.state, country: d.country, pin: d.pin }, source: d.source, salesPerson: d.salesPerson, referredBy: d.referredBy, gstin: d.gstin, medicalHistory: d.medicalHistory, notes: d.notes, photo, events: d.evType || d.evDate ? [{ type: d.evType, date: d.evDate, notes: d.evNotes }] : [] });
+    rec.clientType = d.clientType;
+    rec.team = Object.keys(d).filter((k) => k.startsWith("team:") && d[k]).map((k) => k.slice(5));
     for (const t of rec.tags) if (!DB.tags.includes(t)) DB.tags.push(t);
     if (d.source && !DB.sources.includes(d.source)) DB.sources.push(d.source);
     if (!c.id) { DB.clients.push(rec); }
@@ -113,7 +120,7 @@ function pageClient(id) {
   const I = ix(), s = clientStats(id), U = UI.cp;
   const appts = (I.apptByClient.get(id) || []).slice().sort((a, b) => b.start.localeCompare(a.start));
   const invs = (I.invByClient.get(id) || []).slice().sort((a, b) => b.date.localeCompare(a.date));
-  const pays = DB.payments.filter((p) => p.clientId === id).sort((a, b) => b.date.localeCompare(a.date));
+  const pays = DB.payments.filter((p) => p.clientId === id && p.status === "success" && !I.void.has(p.invoiceId)).sort((a, b) => b.date.localeCompare(a.date));
   const pk = DB.clientPackages.filter((p) => p.clientId === id);
   const visits = DB.visits.filter((v) => v.clientId === id).sort((a, b) => b.date.localeCompare(a.date));
   const rx = DB.prescriptions.filter((r) => r.clientId === id).sort((a, b) => b.date.localeCompare(a.date));
@@ -125,14 +132,14 @@ function pageClient(id) {
   return `
   <div class="prof-head">
     <span class="avatar big">${c.photo ? `<img src="${c.photo}" alt="">` : esc(initials(clientName(c)))}</span>
-    <div style="flex:1;min-width:220px"><h1>${esc(clientName(c))}</h1><div class="sub">${esc(c.no)}${c.gender ? " · " + esc(c.gender) : ""}${age ? " · " + age + " years" : ""} · <a href="tel:${esc(c.phone)}">${esc(c.phone)}</a>${c.email ? " · " + esc(c.email) : ""}</div><div style="margin-top:6px">${(c.tags || []).map((t) => `<span class="tag info">${esc(t)}</span> `).join("")}</div></div>
+    <div style="flex:1;min-width:220px"><h1>${esc(clientName(c))}</h1>${c.clientType || teamNames(c).length ? `<div style="margin:4px 0">${typeTag(c)} ${teamTags(c)}</div>` : ""}<div class="sub">${esc(c.no)}${c.gender ? " · " + esc(c.gender) : ""}${age ? " · " + age + " years" : ""} · <a href="tel:${esc(c.phone)}">${esc(c.phone)}</a>${c.email ? " · " + esc(c.email) : ""}</div><div style="margin-top:6px">${(c.tags || []).map((t) => `<span class="tag info">${esc(t)}</span> `).join("")}</div></div>
     <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn primary" data-act="bookfor" data-id="c:${c.id}">Book appointment</button><button class="btn" data-act="newinvoice" data-id="${c.id}">New invoice</button><button class="btn" data-act="editclient" data-id="${c.id}">Edit details</button></div>
   </div>
   <div class="profile"><div>
     <div class="card"><h3>Details</h3><dl class="kv">
       ${kv("Phone", esc(c.phone))}${kv("Other phone", esc(c.phone2))}${kv("Email", esc(c.email))}${kv("Gender", esc(c.gender))}${kv("Date of birth", c.dob ? fmtDate(c.dob) : "")}${kv("Age", age ? age + " years" : "")}
       ${kv("Height", hin ? Math.floor(hin / 12) + " ft " + Math.round(hin % 12) + " in" : "")}${kv("Weight", c.weight ? esc(c.weight) + " kg" : "")}${kv("BMI", esc(c.bmi))}${kv("Occupation", esc(c.occupation))}
-      ${kv("Address", esc(addr))}${kv("Source", esc(c.source))}${kv("Sales person", esc(c.salesPerson))}${kv("Referred by", esc(c.referredBy))}${kv("GSTIN", esc(c.gstin))}
+      ${kv("Address", esc(addr))}${kv("Source", esc(c.source))}${kv("Client type", esc(c.clientType))}${kv("Doctors / therapists", teamNames(c).map(esc).join(", "))}${kv("Sales person", esc(c.salesPerson))}${kv("Referred by", esc(c.referredBy))}${kv("GSTIN", esc(c.gstin))}
       ${kv("Medical history", esc(c.medicalHistory))}${kv("Notes", esc(c.notes))}${(c.events || []).map((e) => kv(esc(e.type || "Special date"), `${e.date ? fmtDate(e.date) : ""} ${esc(e.notes || "")}`)).join("")}${kv("Registered", fmtDate(c.createdAt))}
     </dl></div>
     <div class="card"><h3>Payments</h3>

@@ -2,7 +2,7 @@
 /* ================= billing: invoice list, fully editable invoice, payments, print ================= */
 function pageBilling() {
   const U = UI.bill, q = U.q.toLowerCase();
-  let rows = DB.invoices.map((i) => ({ i, k: invCalc(i), c: getClient(i.clientId) })).filter(({ i, k, c }) => {
+  let rows = liveInvoices().map((i) => ({ i, k: invCalc(i), c: getClient(i.clientId) })).filter(({ i, k, c }) => {
     const d = dateKey(i.date); if (U.from && d < U.from) return false; if (U.to && d > U.to) return false;
     if (U.status && invStatus(k) !== U.status) return false;
     if (q && !(i.no.toLowerCase().includes(q) || clientName(c).toLowerCase().includes(q) || i.items.some((x) => x.name.toLowerCase().includes(q)))) return false;
@@ -59,12 +59,13 @@ function pageInvoice(id) {
   const dl = (kind, names) => `<datalist id="dl-${kind}">${names.map((n) => `<option value="${esc(n)}">`).join("")}</datalist>`;
   return `
   <div class="pagehead"><h1>${EDIT.isNew ? "New invoice" : "Invoice " + esc(inv.no)}</h1><span class="tag warn ${EDIT.dirty ? "" : "hidden"}" id="dirty">Unsaved changes</span><span class="grow"></span>
-    <button class="btn" data-act="previewinv">Preview invoice</button>${EDIT.isNew ? "" : `<button class="btn danger" data-act="delinv">Delete</button>`}<button class="btn primary" data-act="saveinv">Save invoice</button></div>
+    <button class="btn" data-act="previewinv">Preview invoice</button>${EDIT.isNew ? "" : `<button class="btn" data-act="sendinv">Send to client</button>`}${EDIT.isNew ? "" : `<button class="btn danger" data-act="delinv">Delete</button>`}<button class="btn primary" data-act="saveinv">Save invoice</button></div>
   <div class="card screenonly" id="invform"><h3>Invoice details</h3>
     <div class="grid4">${fld({ name: "no", label: "Invoice number", value: inv.no, attrs: 'data-inv="no"' })}${fld({ name: "date", label: "Invoice date", type: "date", value: dateKey(inv.date), attrs: 'data-inv="date"' })}
     ${pickerHtml("client", { value: inv.clientId ? "c:" + inv.clientId : "", label: "Client" })}${fld({ name: "salesPerson", label: "Sales person", value: inv.salesPerson, attrs: 'data-inv="salesPerson" list="dl-staffinv"' })}</div>
     <div class="grid2">${fld({ name: "gstin", label: "Clinic GSTIN on invoice", value: inv.gstin, attrs: 'data-inv="gstin"' })}${fld({ name: "notes", label: "Notes shown on invoice", value: inv.notes, attrs: 'data-inv="notes"' })}</div>
   </div>
+  ${EDIT.isNew ? "" : `<div class="card screenonly" id="editnote"><h3>Reason for changing this invoice</h3><div class="field req" data-f="editnote"><label>Write why you are changing it. This is needed to save any change.</label><textarea data-editnote rows="2" placeholder="For example, wrong rate entered, discount approved by Dr Ruby">${esc(EDIT.editNote || "")}</textarea></div>${(inv.editLog || []).length ? `<h4 style="margin:12px 0 4px">Earlier changes</h4>${inv.editLog.slice().reverse().map((x) => `<div style="padding:5px 0;border-top:1px solid var(--line)"><b class="ink">${fmtDT(x.at)}</b> · ${esc(x.note)}</div>`).join("")}` : ""}</div>`}
   <div class="card screenonly"><h3><span class="grow">Items</span>${KINDS.map((k) => `<button class="btn small" data-act="additem" data-k="${k}">+ ${k}</button>`).join("")}</h3>
     <div class="tw"><table class="inv-items" style="width:100%;min-width:900px"><thead><tr><th style="width:120px">Type</th><th>Item</th><th style="width:70px">Qty</th><th style="width:110px">Rate (₹)</th><th style="width:150px">Discount</th><th style="width:80px">Tax %</th><th style="width:110px" class="right">Amount</th><th style="width:34px"></th></tr></thead><tbody id="items">${rows}</tbody></table></div>
     <div class="totals" id="totals">${totalsHtml(t)}</div>
@@ -84,8 +85,8 @@ function itemRow(x, i, l) {
 }
 const totalsHtml = (t) => `<div><span>Subtotal</span><span>${inr(t.sub)}</span></div><div><span>Discount</span><span>− ${inr(t.disc)}</span></div><div><span>CGST</span><span>${inr(t.tax / 2)}</span></div><div><span>SGST</span><span>${inr(t.tax / 2)}</span></div>${Math.abs(t.round) >= 0.005 ? `<div><span>Round off</span><span>${t.round > 0 ? "+" : "−"} ${inr(Math.abs(t.round))}</span></div>` : ""}<div class="big"><span>Total</span><span>${inr(t.total)}</span></div><div><span>Paid</span><span style="color:var(--green)">${inr(t.paid)}</span></div><div><b class="ink">Due</b><b style="color:${t.due > 0.5 ? "var(--red)" : "var(--ink)"}">${inr(t.due)}</b></div>`;
 function paysHtml() {
-  if (!EDIT.pays.length) return `<div class="empty">No payments recorded yet.</div>`;
-  return `<table class="inv-items" style="width:100%;min-width:700px"><thead><tr><th>Date</th><th>Amount (₹)</th><th>Method</th><th>Reference</th><th>Status</th><th></th></tr></thead><tbody>${EDIT.pays.map((p, i) => `<tr data-p="${i}"><td><input data-pf="date" type="date" value="${dateKey(p.date)}"></td><td><input data-pf="amount" type="number" step="0.01" value="${p.amount}"></td><td><select data-pf="method">${["UPI", "Card", "Cash", "Cheque", "Online", "Other"].map((m) => `<option ${m === p.method ? "selected" : ""}>${m}</option>`).join("")}${["UPI", "Card", "Cash", "Cheque", "Online", "Other"].includes(p.method) ? "" : `<option selected>${esc(p.method)}</option>`}</select></td><td><input data-pf="ref" value="${esc(p.ref || "")}"></td><td><select data-pf="status"><option value="success" ${p.status === "success" ? "selected" : ""}>Received</option><option value="cancelled" ${p.status === "cancelled" ? "selected" : ""}>Cancelled</option></select></td><td><button class="btn small ghost" data-act="rmpay" data-i="${i}">&times;</button></td></tr>`).join("")}</tbody></table>`;
+  if (!EDIT.pays.some((p) => p.status !== "cancelled")) return `<div class="empty">No payments recorded yet.</div>`;
+  return `<table class="inv-items" style="width:100%;min-width:700px"><thead><tr><th>Date</th><th>Amount (₹)</th><th>Method</th><th>Reference</th><th></th></tr></thead><tbody>${EDIT.pays.map((p, i) => p.status === "cancelled" ? "" : `<tr data-p="${i}"><td><input data-pf="date" type="date" value="${dateKey(p.date)}"></td><td><input data-pf="amount" type="number" step="0.01" value="${p.amount}"></td><td><select data-pf="method">${["UPI", "Card", "Cash", "Cheque", "Online", "Other"].map((m) => `<option ${m === p.method ? "selected" : ""}>${m}</option>`).join("")}${["UPI", "Card", "Cash", "Cheque", "Online", "Other"].includes(p.method) ? "" : `<option selected>${esc(p.method)}</option>`}</select></td><td><input data-pf="ref" value="${esc(p.ref || "")}"></td><td><button class="btn small ghost" data-act="rmpay" data-i="${i}">&times;</button></td></tr>`).join("")}</tbody></table>`;
 }
 function refreshTotals() {
   const t = editTotals(); const tb = $("#totals"); if (tb) tb.innerHTML = totalsHtml(t);
@@ -95,6 +96,7 @@ function refreshTotals() {
 document.addEventListener("input", invInput); document.addEventListener("change", invInput);
 function invInput(e) {
   if (!EDIT) return; const t = e.target;
+  if (t.dataset.editnote !== undefined) { EDIT.editNote = t.value; const f = $('[data-f="editnote"]'); if (f && t.value.trim()) f.classList.remove("err"); return; }
   if (t.dataset.inv) { let v = t.value; if (t.dataset.inv === "date") v = v ? fromIst(v, "12:00") : EDIT.inv.date; EDIT.inv[t.dataset.inv] = v; EDIT.dirty = true; refreshTotals(); return; }
   const tr = t.closest("tr[data-i]"); const row = t.closest("tr[data-p]");
   if (t.dataset.it && tr) {
@@ -127,6 +129,11 @@ ACT.saveinv = async () => {
   if (!inv.no.trim()) errs.push("Invoice number cannot be empty.");
   if (DB.invoices.some((x) => x.id !== inv.id && x.no === inv.no.trim())) errs.push("Another invoice already uses the number " + inv.no + ".");
   if (errs.length) return toast(errs[0], true);
+  if (!EDIT.isNew && EDIT.dirty) {
+    const note = (EDIT.editNote || "").trim();
+    if (note.length < 3) { const f = $('[data-f="editnote"]'); if (f) { f.classList.add("err"); f.scrollIntoView({ block: "center" }); const ta = $("textarea", f); if (ta) ta.focus(); } return toast("Write the reason for changing this invoice first.", true); }
+    inv.editLog = [...(inv.editLog || []), { at: new Date().toISOString(), note }]; EDIT.editNote = "";
+  }
   inv.items = items; inv.no = inv.no.trim();
   if (EDIT.isNew && inv.no === EDIT.autoNo) { try { inv.no = "SFV/" + fyOf(inv.date) + "/" + (await nextNo("invoice")); EDIT.autoNo = inv.no; } catch (er) { return toast("Could not get an invoice number. Check the connection and try again.", true); } }
   let short = 0;
@@ -183,6 +190,28 @@ function invoiceDocHtml() {
 }
 ACT.previewinv = () => {
   openModal(`<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px;flex-wrap:wrap"><h2>Invoice preview</h2><span style="display:flex;gap:10px"><button class="btn" data-act="close">Close</button><button class="btn primary" data-act="printinv">Print / save as PDF</button></span></div><div class="idoc-sheet">${invoiceDocHtml()}</div>`, "wide");
+};
+/* ---------- send the invoice to the client's phone (a private link, sent from the staff member's own WhatsApp) ---------- */
+function invoiceCss() {
+  let out = "";
+  for (const sh of document.styleSheets) { try { for (const r of sh.cssRules) if (r.cssText.includes("idoc") || r.cssText.startsWith(":root")) out += r.cssText + "\n"; } catch (e) {} }
+  return out;
+}
+ACT.sendinv = async (el) => {
+  if (EDIT.dirty) return toast("Save the invoice first, then send it.", true);
+  const c = getClient(EDIT.inv.clientId), p10 = c ? phone10(c.phone) : "";
+  if (p10.length < 10) return toast("This client has no 10-digit phone number saved.", true);
+  el.disabled = true;
+  try {
+    const r = await api("/share", { no: EDIT.inv.no, html: invoiceDocHtml(), css: invoiceCss() });
+    const first = (c.firstName || "").trim() || "there", text = `Hi ${first}, here is your invoice ${EDIT.inv.no} from SkinFit Wellness: ${r.url}`;
+    const wa = "https://wa.me/91" + p10 + "?text=" + encodeURIComponent(text);
+    const m = openModal(`<h2>Send invoice to ${esc(clientName(c))}</h2><p>The invoice has its own private link, which works for ${r.days} days. WhatsApp opens with the message ready for ${esc(c.phone)}; press send there.</p>
+      <div class="field"><label>Link</label><input readonly value="${esc(r.url)}" id="sh-url"></div>
+      <div class="actions"><button type="button" class="btn" data-act="close">Close</button><button type="button" class="btn" id="sh-copy">Copy link</button><a class="btn primary" id="sh-wa" href="${esc(wa)}" target="_blank" rel="noopener">Open WhatsApp</a></div>`, "narrow");
+    $("#sh-copy", m).onclick = async () => { try { await navigator.clipboard.writeText(r.url); toast("Link copied"); } catch (e) { $("#sh-url", m).select(); toast("Press Ctrl+C to copy"); } };
+  } catch (e) { toast(e.message || "Could not make the link. Try again.", true); }
+  el.disabled = false;
 };
 ACT.printinv = () => { $("#printdoc").innerHTML = invoiceDocHtml(); window.print(); };
 

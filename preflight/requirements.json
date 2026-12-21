@@ -1968,6 +1968,209 @@
           "file": "src/lib/staffReview/suggest.test.ts"
         }
       ]
+    },
+    {
+      "id": "CRM-EMPLOYEES",
+      "title": "The CRM has an Employees page: each person's working hours (weekly off day, times per weekday), holidays, and their numbers (appointments, completed, no-shows, clients, booked and used time, sales); the Appointments calendar greys out times when the person is not working or on holiday, and booking in such a time asks for confirmation",
+      "source": "22 Dec: 'make an employee page... option to add the holiday and available timings on other days. In Appointment calendar, make the non available area grey'",
+      "checks": [
+        {
+          "type": "present",
+          "file": "crm/js/22-employees.js",
+          "pattern": "function dayHours"
+        },
+        {
+          "type": "present",
+          "file": "crm/js/20-appointments.js",
+          "pattern": "slotOff"
+        },
+        {
+          "type": "present",
+          "file": "crm/js/90-main.js",
+          "pattern": "employees: pageEmployees"
+        },
+        {
+          "type": "test",
+          "file": "src/lib/crm/employees.test.ts"
+        }
+      ]
+    },
+    {
+      "id": "CRM-STAFF-ORDER",
+      "title": "Everywhere staff are listed (calendar columns, filters, booking form) the order is Dr Ruby, Dr Mili, Chandan, Rajia, Kokila, then anyone else",
+      "source": "22 Dec: 'In calendar, keep this the order'",
+      "checks": [
+        {
+          "type": "present",
+          "file": "crm/js/22-employees.js",
+          "pattern": "STAFF_ORDER"
+        },
+        {
+          "type": "test",
+          "file": "src/lib/crm/employees.test.ts"
+        }
+      ]
+    },
+    {
+      "id": "CRM-REVENUE-SPLIT",
+      "title": "Revenue shows top procedures and top products as two separate lists for the chosen dates (with the number sold), not one mixed list",
+      "source": "22 Dec: 'make it separate for products and procedure'",
+      "checks": [
+        {
+          "type": "present",
+          "file": "crm/js/50-revenue.js",
+          "pattern": "Top procedures"
+        },
+        {
+          "type": "present",
+          "file": "crm/js/50-revenue.js",
+          "pattern": "Top products"
+        }
+      ]
+    },
+    {
+      "id": "CRM-CATALOGUE-DELETE",
+      "title": "A catalogue item can be deleted (after a warning that old invoices keep it and that Inactive only hides it) as well as set to inactive",
+      "source": "22 Dec: 'Add a delete option with inactive in catalogue tab'",
+      "checks": [
+        {
+          "type": "present",
+          "file": "crm/js/60-packages-catalogue.js",
+          "pattern": "ct-del"
+        }
+      ]
+    },
+    {
+      "id": "CRM-INVOICE-EDIT-NOTE",
+      "title": "Changing an existing invoice cannot be saved without a written reason, and the reasons are kept in the invoice's history",
+      "source": "22 Dec: 'a note section that needs to be filled if someone is editing the already existing invoice'",
+      "checks": [
+        {
+          "type": "present",
+          "file": "crm/js/40-billing.js",
+          "pattern": "editLog"
+        }
+      ]
+    },
+    {
+      "id": "CRM-CLIENT-TEAM",
+      "title": "A client can have more than one doctor or therapist, shown next to their name in the client list and on their profile",
+      "source": "22 Dec: 'For a single client, allow more than one name of doctor, therapist'",
+      "checks": [
+        {
+          "type": "present",
+          "file": "crm/js/10-clients.js",
+          "pattern": "rec.team"
+        }
+      ]
+    },
+    {
+      "id": "CRM-VOID-INVOICES",
+      "title": "An invoice whose only payments were cancelled (made by mistake in Cliniceo) counts as nothing: it is not in Billing, pending, paid, revenue, top clients or any client page, and no screen says 'cancelled payment'",
+      "source": "22 Dec: 'if a payment was cancelled, just don't mention that anywhere'",
+      "checks": [
+        {
+          "type": "present",
+          "file": "crm/js/00-core.js",
+          "pattern": "I.void"
+        },
+        {
+          "type": "present",
+          "file": "crm/js/40-billing.js",
+          "pattern": "liveInvoices"
+        }
+      ]
+    },
+    {
+      "id": "CRM-RESCHEDULE",
+      "title": "Appointments can be rescheduled from the appointment panel and from the Today page; the form opens with everything to choose again, and the old time is kept as 'Moved from'",
+      "source": "22 Dec: 'Rescheduling option for appointment from both appointment and today's page'",
+      "checks": [
+        {
+          "type": "present",
+          "file": "crm/js/20-appointments.js",
+          "pattern": "ACT.resched"
+        },
+        {
+          "type": "present",
+          "file": "crm/js/90-main.js",
+          "pattern": "data-act=\"resched\""
+        }
+      ]
+    },
+    {
+      "id": "CRM-CAL-GRID",
+      "title": "The appointment calendar draws grid lines: each half hour (dashed), each hour (solid) and between columns",
+      "source": "22 Dec: 'Make grid lines in the calendar'",
+      "checks": [
+        {
+          "type": "present",
+          "file": "crm/style.css",
+          "pattern": "nth-child\\(2n\\)"
+        }
+      ]
+    },
+    {
+      "id": "CRM-12-HOUR",
+      "title": "Times are chosen and shown in 12-hour format (hour, minutes, AM/PM) in the CRM; no 24-hour time boxes",
+      "source": "22 Dec: 'Keep time in 12 hour format in app rather than 24 hr'",
+      "checks": [
+        {
+          "type": "present",
+          "file": "crm/js/00-core.js",
+          "pattern": "function t12Html"
+        },
+        {
+          "type": "absent",
+          "paths": ["crm/js"],
+          "pattern": "type=.time.|type: .time.[,} ]"
+        }
+      ]
+    },
+    {
+      "id": "CRM-CLIENT-TYPE",
+      "title": "Every client can be marked In-house, Referral, Lead or Walk-in (shown in the list and profile, and filterable); a lead who becomes a client starts as Lead",
+      "source": "22 Dec: 'option to be marked as In-house, Referral, Lead and Walk-in'",
+      "checks": [
+        {
+          "type": "present",
+          "file": "crm/js/10-clients.js",
+          "pattern": "CLIENT_TYPES"
+        }
+      ]
+    },
+    {
+      "id": "CRM-SEND-INVOICE",
+      "title": "'Send to client' on a saved invoice makes a private link (long random code, expires in 60 days, shows only that invoice, no scripts, not indexed) and opens WhatsApp to the client's number with the message ready; staff press send",
+      "source": "22 Dec: 'send the invoice to the client number directly'",
+      "checks": [
+        {
+          "type": "present",
+          "file": "src/lib/crm/share.ts",
+          "pattern": "SHARE_DAYS"
+        },
+        {
+          "type": "present",
+          "file": "app/inv/[token]/route.ts",
+          "pattern": "default-src 'none'"
+        },
+        {
+          "type": "test",
+          "file": "src/lib/crm/share.test.ts"
+        }
+      ]
+    },
+    {
+      "id": "CRM-TOP-CLIENTS-BY-PAYMENT",
+      "title": "Revenue's top clients are ranked by money actually received in the period, not by invoices made",
+      "source": "22 Dec: 'In top client, add the name after the payment is done and not on the basis of bills generated'",
+      "checks": [
+        {
+          "type": "present",
+          "file": "crm/js/50-revenue.js",
+          "pattern": "payTop"
+        }
+      ]
     }
   ]
 }
