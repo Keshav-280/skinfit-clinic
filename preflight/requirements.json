@@ -1694,6 +1694,15 @@
       ]
     },
     {
+      "id": "CRM-LOGIN-REDIRECT",
+      "title": "Opening the CRM while logged out goes to the clinic login page on the same site, never to the server's internal address",
+      "source": "Founder, 23 December 2026: fix /crm too",
+      "checks": [
+        { "type": "present", "file": "src/lib/crm/page.ts", "pattern": "Location: `/clinic/login\\?next=" },
+        { "type": "present", "file": "src/lib/crm/page.test.ts", "pattern": "stays on the same site" }
+      ]
+    },
+    {
       "id": "CRM-BRAND-COLOURS-ONLY",
       "title": "The clinic CRM portal uses only SkinFit brand colours (navy, indigo, periwinkle, blush, ivory, sand and the report green, amber and terracotta), plus white; a test fails on any other colour in crm/",
       "source": "Founder, 17 December 2026: use only our brand colours in the entire CRM portal",
