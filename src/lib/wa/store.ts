@@ -38,6 +38,7 @@ const STATEMENTS = [
     created_at timestamptz NOT NULL DEFAULT now()
   )`,
   `CREATE TABLE IF NOT EXISTS wa_settings (key text PRIMARY KEY, value text NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS wa_optout (phone text PRIMARY KEY, created_at timestamptz NOT NULL DEFAULT now())`,
 ];
 
 let ready: Promise<void> | null = null;
@@ -143,7 +144,7 @@ export async function botSettings(): Promise<BotSettings> {
   const map = new Map(data.map((r) => [String(r.key), String(r.value)]));
   return { enabled: map.get("bot_enabled") === "1", knowledge: map.get("knowledge") ?? "" };
 }
-export async function saveSetting(key: "bot_enabled" | "knowledge", value: string): Promise<void> {
+export async function saveSetting(key: "bot_enabled" | "knowledge" | "sheet_seeded", value: string): Promise<void> {
   await rows(sql`INSERT INTO wa_settings (key, value) VALUES (${key}, ${value}) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`);
 }
 
@@ -170,4 +171,17 @@ export async function ensureLead(m: WaIncoming): Promise<void> {
   const ten = m.phone.slice(-10);
   if (ten.length !== 10) return;
   await addLead({ phone: ten, name: m.name || "WhatsApp " + ten.slice(-4), interest: "", source: "WhatsApp", notes: "", createdAt: m.at });
+}
+
+/* people who asked us to stop, kept by their 10-digit number */
+const ten = (phone: string) => phone.replace(/\D/g, "").slice(-10);
+export async function setOptOut(phone: string, out: boolean): Promise<void> {
+  if (out) await rows(sql`INSERT INTO wa_optout (phone) VALUES (${ten(phone)}) ON CONFLICT (phone) DO NOTHING`);
+  else await rows(sql`DELETE FROM wa_optout WHERE phone = ${ten(phone)}`);
+}
+export async function optedOut(phone: string): Promise<boolean> {
+  return (await rows(sql`SELECT 1 AS x FROM wa_optout WHERE phone = ${ten(phone)}`)).length > 0;
+}
+export async function sheetSeeded(): Promise<boolean> {
+  return (await rows(sql`SELECT 1 AS x FROM wa_settings WHERE key = 'sheet_seeded'`)).length > 0;
 }

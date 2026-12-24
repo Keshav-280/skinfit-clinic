@@ -3,21 +3,16 @@ import { parseEnquiry, type Enquiry } from "@/src/lib/wa/enquiry";
 import { saveEnquiry } from "@/src/lib/wa/enquiryStore";
 import { isSameSite } from "@/src/lib/crm/rules";
 import { checkRateLimit } from "@/src/lib/security/rateLimit";
-import { sendTemplate } from "@/src/lib/wa/send";
-import { recordMessage } from "@/src/lib/wa/store";
+import { sendWelcome } from "@/src/lib/wa/welcome";
 
 export const dynamic = "force-dynamic";
 
 const HOUR = 3600_000;
 
 async function welcome(e: Enquiry) {
-  const template = process.env.WA_LEAD_TEMPLATE?.trim();
   // one message a day to a number, so the form cannot be used to pester someone
-  if (!template || !e.whatsappOk || !checkRateLimit("enq-msg:" + e.phone, 1, 24 * HOUR).allowed) return;
-  const first = e.name.split(" ")[0];
-  const sent = await sendTemplate("91" + e.phone, template, process.env.WA_LEAD_TEMPLATE_LANG?.trim() || "en", [first, e.concern]);
-  if (!sent.ok) return console.error("[enquiry message]", sent.detail);
-  await recordMessage({ phone: "91" + e.phone, name: e.name, waId: sent.messageId, dir: "out", sender: "bot", text: `Welcome message sent to ${first} about ${e.concern}` });
+  if (!e.whatsappOk || !checkRateLimit("enq-msg:" + e.phone, 1, 24 * HOUR).allowed) return;
+  await sendWelcome(e.phone, e.name, e.concern);
 }
 
 /** Public: the website enquiry form. */

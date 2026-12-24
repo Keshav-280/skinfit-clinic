@@ -1703,6 +1703,16 @@
       ]
     },
     {
+      "id": "WA-WELCOME-AND-STOP",
+      "title": "New sheet leads get the approved welcome template (never the old list on first sync, only recent ones, none when a whole list is pasted); Stop messages is honoured at once and stops later welcomes",
+      "source": "Founder, 24 December 2026: build the welcome message and stop messages handling",
+      "checks": [
+        { "type": "present", "file": "src/lib/wa/sheetLeads.ts", "pattern": "toWelcome" },
+        { "type": "present", "file": "src/lib/wa/welcome.ts", "pattern": "optedOut\\(phone\\)" },
+        { "type": "present", "file": "src/lib/wa/handle.ts", "pattern": "optOutOrIn" }
+      ]
+    },
+    {
       "id": "CRM-BRAND-COLOURS-ONLY",
       "title": "The clinic CRM portal uses only SkinFit brand colours (navy, indigo, periwinkle, blush, ivory, sand and the report green, amber and terracotta), plus white; a test fails on any other colour in crm/",
       "source": "Founder, 17 December 2026: use only our brand colours in the entire CRM portal",

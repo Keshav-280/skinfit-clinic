@@ -110,6 +110,36 @@ export function insideReplyWindow(lastInAt: string | null, now: Date = new Date(
   return Boolean(lastInAt) && now.getTime() - new Date(lastInAt as string).getTime() < 24 * 3600_000;
 }
 
+export const STOP_REPLY = "Done. We will not send you any more messages. Reply START if you change your mind.";
+export const START_REPLY = "Thank you. We can message you again.";
+
+/** "Stop messages" (the button on our templates) and the like. Only the whole message counts, so "can I stop the treatment?" is not one. */
+export function optCommand(text: string): "stop" | "start" | null {
+  const t = text.toLowerCase().replace(/[^a-z ]/g, "").replace(/ +/g, " ").trim();
+  if (["stop", "stop messages", "stop all", "unsubscribe"].includes(t)) return "stop";
+  return t === "start" ? "start" : null;
+}
+
+/** More new people than this in one go is a pasted list, not fresh enquiries: nobody is messaged. */
+export const MAX_WELCOMES_PER_SYNC = 5;
+const WELCOME_AGE_MS = 48 * 3600_000;
+
+/** Which of the people just added from the sheet get the welcome message. */
+export function toWelcome<T extends { createdAt: string }>(added: T[], opts: { firstSync: boolean; now?: Date }): T[] {
+  // the first sync brings the whole old list across: never message those
+  if (opts.firstSync) return [];
+  const now = (opts.now ?? new Date()).getTime();
+  const recent = added.filter((l) => !l.createdAt || now - new Date(l.createdAt).getTime() < WELCOME_AGE_MS);
+  return recent.length > MAX_WELCOMES_PER_SYNC ? [] : recent;
+}
+
+/** The two values of the welcome template: first name and concern. WhatsApp refuses empty ones and line breaks. */
+export function welcomeValues(name: string, interest: string): [string, string] {
+  const first = name.trim().split(/\s+/)[0] ?? "";
+  const concern = interest.replace(/[_\s]+/g, " ").trim().slice(0, 60);
+  return [/^(lead|whatsapp)?$/i.test(first) ? "there" : first.slice(0, 40), concern || "our services"];
+}
+
 export type ChatTurn = { dir: "in" | "out"; text: string };
 
 export function botSystemPrompt(knowledge: string, today: string): string {
