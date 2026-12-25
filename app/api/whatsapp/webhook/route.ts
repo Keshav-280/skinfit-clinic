@@ -17,7 +17,8 @@ export async function GET(request: Request) {
 /** Incoming WhatsApp messages. Answers at once; the work (saving, bot reply) happens afterwards. */
 export async function POST(request: Request) {
   const raw = await request.text();
-  if (raw.length > 1_000_000) return new NextResponse("Too large", { status: 413 });
+  // the old-chat sync sent when a WhatsApp Business app number is connected comes in large pieces
+  if (raw.length > 8_000_000) return new NextResponse("Too large", { status: 413 });
   const ok = webhookAllowed({
     raw,
     signature: request.headers.get("x-hub-signature-256"),

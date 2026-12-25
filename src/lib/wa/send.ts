@@ -1,8 +1,8 @@
 import "server-only";
 
 /**
- * Sends a plain text WhatsApp message. Uses 360dialog when WA_360_API_KEY is set, otherwise Meta's
- * Cloud API directly (WHATSAPP_PHONE_NUMBER_ID and WHATSAPP_ACCESS_TOKEN). Keys are never logged.
+ * Sends WhatsApp messages. Uses Dualhook when WA_DUALHOOK_KEY is set, 360dialog when WA_360_API_KEY is
+ * set, otherwise Meta's Cloud API directly. Keys are never logged.
  */
 export type TextSendResult = { ok: true; messageId: string } | { ok: false; detail: string };
 
@@ -11,7 +11,16 @@ const metaNumberId = () => process.env.WA_PHONE_NUMBER_ID?.trim() || process.env
 const metaToken = () => process.env.WA_ACCESS_TOKEN?.trim() || process.env.WHATSAPP_ACCESS_TOKEN?.trim();
 const version = () => process.env.WHATSAPP_API_VERSION?.trim() || "v21.0";
 
+/* Dualhook passes our calls to Meta. It is needed to keep the number on the clinic's WhatsApp Business app. */
+const dualhookKey = () => process.env.WA_DUALHOOK_KEY?.trim();
+const DUALHOOK = "https://api.dualhook.com/v25.0";
+
 function endpoint(): { url: string; headers: Record<string, string> } | null {
+  const dh = dualhookKey();
+  if (dh) {
+    const numberId = metaNumberId();
+    return numberId ? { url: `${DUALHOOK}/${numberId}/messages`, headers: { Authorization: `Bearer ${dh}` } } : null;
+  }
   const d360 = process.env.WA_360_API_KEY?.trim();
   if (d360) return { url: "https://waba-v2.360dialog.io/messages", headers: { "D360-API-KEY": d360 } };
   const id = metaNumberId(), token = metaToken();
@@ -29,16 +38,18 @@ export const sendTemplate = (to: string, name: string, language: string, values:
 
 export const sendDocument = (to: string, link: string, filename: string) => post(to, { type: "document", document: { link, filename } });
 
-/** A photo, voice note or file someone sent us (Meta direct only). */
+/** A photo, voice note or file someone sent us (Meta direct or Dualhook). */
 export async function fetchMedia(mediaId: string): Promise<{ body: ArrayBuffer; type: string } | null> {
-  const token = metaToken();
+  const dh = dualhookKey(), token = dh || metaToken();
   if (!token) return null;
   const headers = { Authorization: `Bearer ${token}` };
   try {
-    const info = await fetch(`https://graph.facebook.com/${version()}/${encodeURIComponent(mediaId)}`, { headers, signal: AbortSignal.timeout(15_000) });
+    const base = dh ? DUALHOOK : `https://graph.facebook.com/${version()}`;
+    const info = await fetch(`${base}/${encodeURIComponent(mediaId)}`, { headers, signal: AbortSignal.timeout(15_000) });
     const { url, mime_type } = (await info.json()) as { url?: string; mime_type?: string };
-    if (!info.ok || !url || !/^https:\/\/[^/]*\.(fbsbx\.com|fbcdn\.net|facebook\.com|whatsapp\.net)\//.test(url)) return null;
-    const file = await fetch(url, { headers, signal: AbortSignal.timeout(30_000) });
+    if (!info.ok || !url || !/^https:\/\/([^/]*\.(fbsbx\.com|fbcdn\.net|facebook\.com|whatsapp\.net)|api\.dualhook\.com)\//.test(url)) return null;
+    const source = dh ? `${DUALHOOK}/${encodeURIComponent(mediaId)}/content` : url;
+    const file = await fetch(source, { headers, signal: AbortSignal.timeout(30_000) });
     if (!file.ok) return null;
     return { body: await file.arrayBuffer(), type: mime_type || "application/octet-stream" };
   } catch {

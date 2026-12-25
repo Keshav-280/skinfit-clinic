@@ -32,6 +32,10 @@ describe("who may call the webhook", () => {
     expect(webhookAllowed({ raw, signature, key: null, appSecret: secret })).toBe(true);
     expect(webhookAllowed({ raw, signature: null, key: token, verifyToken: token })).toBe(true);
   });
+  it("accepts the secret key when another app signed the message", () => {
+    expect(webhookAllowed({ raw, signature: "sha256=other", key: token, appSecret: secret, verifyToken: token })).toBe(true);
+    expect(webhookAllowed({ raw, signature: "sha256=other", key: "wrong", appSecret: secret, verifyToken: token })).toBe(false);
+  });
   it("refuses everything else, and everything when nothing is set up", () => {
     expect(webhookAllowed({ raw: raw + " ", signature, key: null, appSecret: secret })).toBe(false);
     expect(webhookAllowed({ raw, signature: null, key: "wrong", verifyToken: token })).toBe(false);

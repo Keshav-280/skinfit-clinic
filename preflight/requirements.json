@@ -1713,6 +1713,15 @@
       ]
     },
     {
+      "id": "WA-DUALHOOK",
+      "title": "The clinic number can be connected through Dualhook so the WhatsApp Business phone app keeps working: sends and photo downloads use Dualhook when its key is set, and incoming messages are accepted by the secret address",
+      "source": "Founder, 25 December 2026: go with Dualhook",
+      "checks": [
+        { "type": "present", "file": "src/lib/wa/send.ts", "pattern": "api\\.dualhook\\.com" },
+        { "type": "present", "file": "src/lib/wa/core.ts", "pattern": "for \\(const m of list\\(value\\.message_echoes\\)\\)" }
+      ]
+    },
+    {
       "id": "WA-BOT-RULES",
       "title": "The bot never diagnoses or invents, follows the two-message rules and quotes only listed prices",
       "source": "Founder, 25 December 2026: build what Grexa did before the subscription ends",

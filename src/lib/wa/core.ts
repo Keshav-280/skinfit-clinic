@@ -89,9 +89,8 @@ function sameText(a: string, b: string): boolean {
  */
 export function webhookAllowed(opts: { raw: string; signature: string | null; key: string | null; appSecret?: string; verifyToken?: string }): boolean {
   const appSecret = opts.appSecret?.trim(), token = opts.verifyToken?.trim();
-  if (appSecret && opts.signature) {
-    return sameText(opts.signature, "sha256=" + createHmac("sha256", appSecret).update(opts.raw, "utf8").digest("hex"));
-  }
+  // a provider such as Dualhook has Meta sign with its own app, so the secret key must still work then
+  if (appSecret && opts.signature && sameText(opts.signature, "sha256=" + createHmac("sha256", appSecret).update(opts.raw, "utf8").digest("hex"))) return true;
   return Boolean(token && token.length >= 16 && opts.key && sameText(opts.key, token));
 }
 
