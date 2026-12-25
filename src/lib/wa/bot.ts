@@ -12,7 +12,7 @@ function client(): OpenAI | null {
 const model = () => process.env.OPENAI_CHAT_MODEL?.trim() || "gpt-4o-mini";
 
 /** The bot's next message for this chat, or null when it cannot answer safely. */
-export async function botAnswer(knowledge: string, history: ChatTurn[]): Promise<BotAnswer | null> {
+export async function botAnswer(knowledge: string, history: ChatTurn[], photo?: string): Promise<BotAnswer | null> {
   const ai = client();
   if (!ai || !history.length) return null;
   const today = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "full" }).format(new Date());
@@ -24,6 +24,8 @@ export async function botAnswer(knowledge: string, history: ChatTurn[]): Promise
       messages: [
         { role: "system", content: botSystemPrompt(knowledge, today) },
         ...history.slice(-14).map((t) => ({ role: t.dir === "in" ? ("user" as const) : ("assistant" as const), content: t.text })),
+        // the photo just sent, when staff have allowed the bot to look at photos
+        ...(photo ? [{ role: "user" as const, content: [{ type: "image_url" as const, image_url: { url: photo, detail: "low" as const } }] }] : []),
       ],
     });
     return normalizeBotAnswer(JSON.parse(res.choices[0]?.message?.content ?? "{}"));

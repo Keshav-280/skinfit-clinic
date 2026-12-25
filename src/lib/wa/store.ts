@@ -38,6 +38,12 @@ const STATEMENTS = [
     created_at timestamptz NOT NULL DEFAULT now()
   )`,
   `CREATE TABLE IF NOT EXISTS wa_settings (key text PRIMARY KEY, value text NOT NULL)`,
+  `ALTER TABLE wa_leads ADD COLUMN IF NOT EXISTS stage text NOT NULL DEFAULT 'open'`,
+  `ALTER TABLE wa_leads ADD COLUMN IF NOT EXISTS ai_note text NOT NULL DEFAULT ''`,
+  `ALTER TABLE wa_chats ADD COLUMN IF NOT EXISTS followups integer NOT NULL DEFAULT 0`,
+  `CREATE TABLE IF NOT EXISTS wa_files (key text PRIMARY KEY, name text NOT NULL, data bytea NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS wa_campaigns (id bigserial PRIMARY KEY, name text NOT NULL, template text NOT NULL, total integer NOT NULL, sent integer NOT NULL DEFAULT 0, failed integer NOT NULL DEFAULT 0, created_at timestamptz NOT NULL DEFAULT now())`,
+  `CREATE TABLE IF NOT EXISTS wa_campaign_sends (campaign_id bigint NOT NULL, phone text NOT NULL, wa_id text, created_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY (campaign_id, phone))`,
   `CREATE TABLE IF NOT EXISTS wa_optout (phone text PRIMARY KEY, created_at timestamptz NOT NULL DEFAULT now())`,
 ];
 
@@ -71,7 +77,7 @@ const toChat = (r: Row): WaChat => ({
 });
 
 export async function listChats(): Promise<WaChat[]> {
-  return (await rows(sql`SELECT * FROM wa_chats ORDER BY last_at DESC LIMIT 200`)).map(toChat);
+  return (await rows(sql`SELECT * FROM wa_chats ORDER BY last_at DESC LIMIT 2000`)).map(toChat);
 }
 
 export async function getChat(phone: string): Promise<WaChat | null> {
@@ -80,7 +86,7 @@ export async function getChat(phone: string): Promise<WaChat | null> {
 }
 
 export async function listMessages(phone: string, limit = 100): Promise<WaMessage[]> {
-  const data = await rows(sql`SELECT * FROM (SELECT * FROM wa_log WHERE phone = ${phone} ORDER BY id DESC LIMIT ${limit}) t ORDER BY id ASC`);
+  const data = await rows(sql`SELECT * FROM (SELECT * FROM wa_log WHERE phone = ${phone} ORDER BY created_at DESC, id DESC LIMIT ${limit}) t ORDER BY created_at ASC, id ASC`);
   return data.map((r) => ({ id: Number(r.id), dir: r.dir === "in" ? "in" : "out", sender: String(r.sender), text: String(r.body), status: String(r.status), at: iso(r.created_at), mediaId: String(r.media_id ?? ""), mediaType: String(r.media_type ?? "") }));
 }
 
@@ -109,6 +115,7 @@ export async function recordMessage(m: { phone: string; name?: string; waId: str
       last_text = EXCLUDED.last_text,
       last_at = GREATEST(wa_chats.last_at, EXCLUDED.last_at),
       last_in_at = COALESCE(EXCLUDED.last_in_at, wa_chats.last_in_at),
+      followups = CASE WHEN ${incoming} THEN 0 ELSE wa_chats.followups END,
       last_human_at = COALESCE(EXCLUDED.last_human_at, wa_chats.last_human_at)`);
   return true;
 }
@@ -136,15 +143,16 @@ export async function flagNeedsStaff(phone: string): Promise<void> {
   await rows(sql`UPDATE wa_chats SET needs_staff = true WHERE phone = ${phone}`);
 }
 
-export type BotSettings = { enabled: boolean; knowledge: string };
+export type BotSettings = { enabled: boolean; knowledge: string; followups: boolean; photos: boolean; brochure: string };
 
 /** The bot is off until someone on the staff turns it on. */
 export async function botSettings(): Promise<BotSettings> {
   const data = await rows(sql`SELECT key, value FROM wa_settings`);
   const map = new Map(data.map((r) => [String(r.key), String(r.value)]));
-  return { enabled: map.get("bot_enabled") === "1", knowledge: map.get("knowledge") ?? "" };
+  const [file] = await rows(sql`SELECT name FROM wa_files WHERE key = 'brochure'`);
+  return { enabled: map.get("bot_enabled") === "1", knowledge: map.get("knowledge") ?? "", followups: map.get("followups") === "1", photos: map.get("photos") === "1", brochure: file ? String(file.name) : "" };
 }
-export async function saveSetting(key: "bot_enabled" | "knowledge" | "sheet_seeded", value: string): Promise<void> {
+export async function saveSetting(key: "bot_enabled" | "knowledge" | "sheet_seeded" | "followups" | "photos", value: string): Promise<void> {
   await rows(sql`INSERT INTO wa_settings (key, value) VALUES (${key}, ${value}) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`);
 }
 
@@ -162,8 +170,117 @@ export async function addLeadNote(phone: string, note: string): Promise<void> {
 }
 
 export async function listLeads() {
-  const data = await rows(sql`SELECT * FROM wa_leads ORDER BY created_at DESC LIMIT 3000`);
-  return data.map((r) => ({ firstName: String(r.name), lastName: "", phone: String(r.phone), interest: String(r.interest), source: String(r.source), notes: String(r.notes), createdAt: iso(r.created_at) }));
+  const data = await rows(sql`SELECT * FROM wa_leads ORDER BY created_at DESC LIMIT 5000`);
+  return data.map((r) => ({ firstName: String(r.name), lastName: "", phone: String(r.phone), interest: String(r.interest), source: String(r.source), notes: String(r.notes), stage: String(r.stage), aiNote: String(r.ai_note), createdAt: iso(r.created_at) }));
+}
+
+export async function setLead(phone: string, patch: { stage?: string; note?: string }): Promise<void> {
+  if (patch.stage) await rows(sql`UPDATE wa_leads SET stage = ${patch.stage} WHERE phone = ${phone}`);
+  if (patch.note) await addLeadNote(phone, patch.note);
+}
+
+/** What the bot learned from the chat. A booking or callback request goes back to the "to call" list. */
+export async function noteFromBot(phone: string, a: { name: string; concern: string; note: string; intent: string }): Promise<void> {
+  const ten = phone.slice(-10);
+  await rows(sql`UPDATE wa_leads SET
+    name = CASE WHEN ${a.name} <> '' AND (name LIKE 'WhatsApp %' OR name LIKE 'Lead %') THEN ${a.name} ELSE name END,
+    interest = CASE WHEN ${a.concern} <> '' THEN ${a.concern} ELSE interest END,
+    ai_note = CASE WHEN ${a.note} <> '' THEN ${a.note} ELSE ai_note END,
+    stage = CASE WHEN ${a.intent} IN ('booking', 'callback') THEN 'open' WHEN ${a.intent} = 'not_interested' THEN 'not_interested' ELSE stage END
+    WHERE phone = ${ten}`);
+}
+
+/* ---------- quiet chats the bot may follow up ---------- */
+export async function quietChats(): Promise<Array<WaChat & { followups: number; lastSender: string }>> {
+  const data = await rows(sql`SELECT c.*, (SELECT CASE WHEN l.wa_id LIKE 'gx:%' OR l.body LIKE 'Bulk message sent%' THEN 'old' ELSE l.sender END
+      FROM wa_log l WHERE l.phone = c.phone ORDER BY l.created_at DESC, l.id DESC LIMIT 1) AS last_sender
+    FROM wa_chats c WHERE c.last_in_at > now() - interval '24 hours' AND c.followups < 2 AND c.bot_on AND NOT c.needs_staff
+      AND NOT EXISTS (SELECT 1 FROM wa_optout o WHERE o.phone = right(c.phone, 10)) LIMIT 200`);
+  return data.map((r) => ({ ...toChat(r), followups: Number(r.followups), lastSender: String(r.last_sender ?? "") }));
+}
+/** Claims the follow-up before it is sent, so two runs cannot send it twice. */
+export async function claimFollowUp(phone: string, sent: number): Promise<boolean> {
+  return (await rows(sql`UPDATE wa_chats SET followups = followups + 1 WHERE phone = ${phone} AND followups = ${sent} RETURNING phone`)).length > 0;
+}
+
+/* ---------- brochure ---------- */
+export async function saveBrochure(name: string, data: Buffer): Promise<void> {
+  await rows(sql`INSERT INTO wa_files (key, name, data) VALUES ('brochure', ${name}, ${data}) ON CONFLICT (key) DO UPDATE SET name = EXCLUDED.name, data = EXCLUDED.data`);
+}
+export async function readBrochure(): Promise<{ name: string; data: Buffer } | null> {
+  const [r] = await rows(sql`SELECT name, data FROM wa_files WHERE key = 'brochure'`);
+  return r ? { name: String(r.name), data: r.data as Buffer } : null;
+}
+export async function alreadySent(phone: string, text: string): Promise<boolean> {
+  return (await rows(sql`SELECT 1 AS x FROM wa_log WHERE phone = ${phone} AND body = ${text} LIMIT 1`)).length > 0;
+}
+
+/* ---------- bulk messages ---------- */
+/** People in these stages who may be sent a marketing message: not opted out, not messaged in bulk this week. */
+export async function campaignAudience(stages: string[], limit: number): Promise<Array<{ phone: string; name: string }>> {
+  if (!stages.length) return [];
+  const data = await rows(sql`SELECT l.phone, l.name FROM wa_leads l WHERE l.stage IN (${sql.join(stages.map((s) => sql`${s}`), sql`, `)})
+    AND NOT EXISTS (SELECT 1 FROM wa_optout o WHERE o.phone = l.phone)
+    AND NOT EXISTS (SELECT 1 FROM wa_campaign_sends s WHERE s.phone = l.phone AND s.created_at > now() - interval '7 days')
+    ORDER BY l.created_at DESC LIMIT ${limit}`);
+  return data.map((r) => ({ phone: String(r.phone), name: String(r.name) }));
+}
+export async function createCampaign(name: string, template: string, total: number): Promise<number> {
+  const [r] = await rows(sql`INSERT INTO wa_campaigns (name, template, total) VALUES (${name}, ${template}, ${total}) RETURNING id`);
+  return Number(r.id);
+}
+export async function claimCampaignSend(id: number, phone: string): Promise<boolean> {
+  return (await rows(sql`INSERT INTO wa_campaign_sends (campaign_id, phone) VALUES (${id}, ${phone}) ON CONFLICT DO NOTHING RETURNING phone`)).length > 0;
+}
+export async function campaignResult(id: number, phone: string, waId: string | null): Promise<void> {
+  if (waId) {
+    await rows(sql`UPDATE wa_campaign_sends SET wa_id = ${waId} WHERE campaign_id = ${id} AND phone = ${phone}`);
+    await rows(sql`UPDATE wa_campaigns SET sent = sent + 1 WHERE id = ${id}`);
+  } else await rows(sql`UPDATE wa_campaigns SET failed = failed + 1 WHERE id = ${id}`);
+}
+export async function listCampaigns() {
+  const data = await rows(sql`SELECT c.*, (SELECT count(*)::int FROM wa_campaign_sends s JOIN wa_log l ON l.wa_id = s.wa_id WHERE s.campaign_id = c.id AND l.status IN ('delivered','read')) AS delivered,
+    (SELECT count(*)::int FROM wa_campaign_sends s JOIN wa_log l ON l.wa_id = s.wa_id WHERE s.campaign_id = c.id AND l.status = 'read') AS seen
+    FROM wa_campaigns c ORDER BY c.id DESC LIMIT 50`);
+  return data.map((r) => ({ name: String(r.name), template: String(r.template), total: Number(r.total), sent: Number(r.sent), failed: Number(r.failed), delivered: Number(r.delivered), read: Number(r.seen), at: iso(r.created_at) }));
+}
+
+/* ---------- bringing the old history across ---------- */
+export type ImportLead = { phone: string; name: string; interest: string; source: string; stage: string; aiNote: string; createdAt: string };
+export type ImportMessage = { phone: string; name: string; waId: string; dir: "in" | "out"; sender: string; text: string; at: string };
+
+export async function importLeads(list: ImportLead[]): Promise<number> {
+  let added = 0;
+  for (const l of list) {
+    const r = await rows(sql`INSERT INTO wa_leads (phone, name, interest, source, stage, ai_note, created_at)
+      VALUES (${l.phone}, ${l.name}, ${l.interest}, ${l.source}, ${l.stage}, ${l.aiNote}, ${l.createdAt}::timestamptz)
+      ON CONFLICT (phone) DO UPDATE SET stage = EXCLUDED.stage, ai_note = CASE WHEN wa_leads.ai_note = '' THEN EXCLUDED.ai_note ELSE wa_leads.ai_note END
+      RETURNING (xmax = 0) AS fresh`);
+    if (r[0]?.fresh === true) added++;
+  }
+  return added;
+}
+
+/** Old messages are filed as history: they never make the bot reply, stay quiet, or count as unread. */
+export async function importMessages(list: ImportMessage[]): Promise<number> {
+  if (!list.length) return 0;
+  await ensure();
+  const values = sql.join(list.map((m) => sql`(${m.phone}, ${m.waId}, ${m.dir}, ${m.sender}, ${m.text}, ${m.at}::timestamptz)`), sql`, `);
+  const ins = await rows(sql`INSERT INTO wa_log (phone, wa_id, dir, sender, body, created_at) VALUES ${values} ON CONFLICT (wa_id) DO NOTHING RETURNING phone`);
+  const byPhone = new Map<string, ImportMessage[]>();
+  for (const m of list) byPhone.set(m.phone, [...(byPhone.get(m.phone) ?? []), m]);
+  for (const [phone, ms] of byPhone) {
+    const sorted = [...ms].sort((a, b) => a.at.localeCompare(b.at));
+    const last = sorted[sorted.length - 1];
+    const lastIn = [...sorted].reverse().find((m) => m.dir === "in")?.at ?? null;
+    await rows(sql`INSERT INTO wa_chats (phone, name, last_text, last_at, last_in_at) VALUES (${phone}, ${last.name}, ${last.text.slice(0, 200)}, ${last.at}::timestamptz, ${lastIn}::timestamptz)
+      ON CONFLICT (phone) DO UPDATE SET
+        name = CASE WHEN wa_chats.name = '' THEN EXCLUDED.name ELSE wa_chats.name END,
+        last_text = CASE WHEN EXCLUDED.last_at > wa_chats.last_at THEN EXCLUDED.last_text ELSE wa_chats.last_text END,
+        last_at = GREATEST(wa_chats.last_at, EXCLUDED.last_at),
+        last_in_at = GREATEST(wa_chats.last_in_at, EXCLUDED.last_in_at)`);
+  }
+  return ins.length;
 }
 
 /** A new person who messages the number appears in the test list. */

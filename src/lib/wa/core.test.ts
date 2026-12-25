@@ -48,7 +48,7 @@ describe("when the bot speaks", () => {
     expect(botMayReply({ ...base, botOnChat: false })).toBe(false);
     expect(botMayReply({ ...base, lastHumanAt: "2026-12-18T01:00:00Z" })).toBe(false);
     expect(botMayReply({ ...base, lastHumanAt: "2026-12-16T01:00:00Z" })).toBe(true);
-    expect(botMayReply({ ...base, botRepliesLastHour: 20 })).toBe(false);
+    expect(botMayReply({ ...base, botRepliesLastHour: 30 })).toBe(false);
   });
   it("keeps the 24 hour rule and refuses an empty answer", () => {
     expect(insideReplyWindow("2026-12-18T09:00:00Z", base.now)).toBe(true);

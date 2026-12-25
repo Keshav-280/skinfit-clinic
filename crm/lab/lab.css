@@ -14,3 +14,6 @@
 @media (max-width:980px){.wa-grid{grid-template-columns:1fr}}
 .wa-msg img,.wa-msg video{display:block;max-width:240px;max-height:240px;border-radius:10px}
 .wa-msg audio{display:block;max-width:240px}
+.wa-chips{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.wa-chips input,.wa-chips select,#ld-table select{border:1px solid var(--brand);border-radius:26px;padding:7px 12px;background:#fff}
+.wa-switches{display:flex;flex-wrap:wrap;gap:8px;align-items:center}

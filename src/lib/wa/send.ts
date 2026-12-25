@@ -25,7 +25,9 @@ export const sendText = (to: string, text: string) => post(to, { type: "text", t
 
 /** An approved template: the only message the clinic may send first. */
 export const sendTemplate = (to: string, name: string, language: string, values: string[]) =>
-  post(to, { type: "template", template: { name, language: { code: language }, components: [{ type: "body", parameters: values.map((v) => ({ type: "text", text: v })) }] } });
+  post(to, { type: "template", template: { name, language: { code: language }, components: values.length ? [{ type: "body", parameters: values.map((v) => ({ type: "text", text: v })) }] : [] } });
+
+export const sendDocument = (to: string, link: string, filename: string) => post(to, { type: "document", document: { link, filename } });
 
 /** A photo, voice note or file someone sent us (Meta direct only). */
 export async function fetchMedia(mediaId: string): Promise<{ body: ArrayBuffer; type: string } | null> {

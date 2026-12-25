@@ -52,6 +52,10 @@ export async function POST(request: Request) {
     case "botEnabled":
       await saveSetting("bot_enabled", body.on === true ? "1" : "0");
       return NextResponse.json({ ok: true });
+    case "followups":
+    case "photos":
+      await saveSetting(body.action, body.on === true ? "1" : "0");
+      return NextResponse.json({ ok: true });
     case "knowledge": {
       if (typeof body.text !== "string" || body.text.length > 60_000) return bad("The information is too long (60,000 characters at most).");
       await saveSetting("knowledge", body.text.trim());

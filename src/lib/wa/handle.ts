@@ -1,8 +1,8 @@
 import "server-only";
 import { botAnswer } from "@/src/lib/wa/bot";
 import { botMayReply, optCommand, START_REPLY, STOP_REPLY, type ParsedWebhook, type WaIncoming } from "@/src/lib/wa/core";
-import { sendText } from "@/src/lib/wa/send";
-import { addLeadNote, botRepliesLastHour, botSettings, ensureLead, flagNeedsStaff, getChat, history, optedOut, recordMessage, setOptOut, setStatus } from "@/src/lib/wa/store";
+import { fetchMedia, sendDocument, sendText } from "@/src/lib/wa/send";
+import { addLeadNote, alreadySent, noteFromBot, botRepliesLastHour, botSettings, ensureLead, flagNeedsStaff, getChat, history, optedOut, recordMessage, setOptOut, setStatus } from "@/src/lib/wa/store";
 
 async function reply(m: WaIncoming): Promise<void> {
   const [settings, chat, count] = await Promise.all([botSettings(), getChat(m.phone), botRepliesLastHour(m.phone)]);
@@ -10,15 +10,36 @@ async function reply(m: WaIncoming): Promise<void> {
   const turns = await history(m.phone);
   // a newer message has arrived meanwhile: that one gets the answer
   if (turns[turns.length - 1]?.text !== m.text) return;
-  const answer = await botAnswer(settings.knowledge, turns);
+  const answer = await botAnswer(settings.knowledge, turns, settings.photos ? await photoOf(m) : undefined);
   if (!answer) return flagNeedsStaff(m.phone);
-  const sent = await sendText(m.phone, answer.reply);
-  if (!sent.ok) {
-    console.error("[wa send]", sent.detail);
-    return flagNeedsStaff(m.phone);
+  for (const text of answer.replies) {
+    const sent = await sendText(m.phone, text);
+    if (!sent.ok) {
+      console.error("[wa send]", sent.detail);
+      return flagNeedsStaff(m.phone);
+    }
+    await recordMessage({ phone: m.phone, waId: sent.messageId, dir: "out", sender: "bot", text });
   }
-  await recordMessage({ phone: m.phone, waId: sent.messageId, dir: "out", sender: "bot", text: answer.reply });
+  await noteFromBot(m.phone, answer);
+  if (answer.sendBrochure && settings.brochure) await brochure(m.phone, settings.brochure);
   if (answer.handoff) await flagNeedsStaff(m.phone);
+}
+
+async function photoOf(m: WaIncoming): Promise<string | undefined> {
+  if (!m.mediaId || !/^image\/(jpeg|png|webp)$/.test(m.mediaType)) return undefined;
+  const file = await fetchMedia(m.mediaId);
+  if (!file || file.body.byteLength > 5_000_000) return undefined;
+  return `data:${m.mediaType};base64,${Buffer.from(file.body).toString("base64")}`;
+}
+
+/** The brochure goes once to each person. */
+async function brochure(phone: string, name: string): Promise<void> {
+  const text = "[document] " + name;
+  if (await alreadySent(phone, text)) return;
+  const base = process.env.WA_PUBLIC_URL?.trim() || "https://my.skinfitwellness.in";
+  const sent = await sendDocument(phone, `${base}/api/whatsapp/brochure`, name);
+  if (sent.ok) await recordMessage({ phone, waId: sent.messageId, dir: "out", sender: "bot", text });
+  else console.error("[wa send]", sent.detail);
 }
 
 /** "Stop messages" and "START" are acted on at once, whether or not the bot is on. */

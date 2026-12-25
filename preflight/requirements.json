@@ -1713,6 +1713,25 @@
       ]
     },
     {
+      "id": "WA-BOT-RULES",
+      "title": "The bot never diagnoses or invents, follows the two-message rules and quotes only listed prices",
+      "source": "Founder, 25 December 2026: build what Grexa did before the subscription ends",
+      "checks": [
+        { "type": "present", "file": "src/lib/wa/core.ts", "pattern": "Never diagnose" },
+        { "type": "present", "file": "src/lib/wa/playbook.ts", "pattern": "At most 2 messages per turn" }
+      ]
+    },
+    {
+      "id": "WA-FOLLOWUPS-AND-BULK",
+      "title": "Follow-ups are off until staff switch them on and stay inside 24 hours; bulk sends need a confirm, skip people who stopped, at most once a week each",
+      "source": "Founder, 25 December 2026: build what Grexa did before the subscription ends",
+      "checks": [
+        { "type": "present", "file": "src/lib/wa/followups.ts", "pattern": "settings.followups" },
+        { "type": "present", "file": "src/lib/wa/store.ts", "pattern": "wa_campaign_sends s WHERE s.phone = l.phone" },
+        { "type": "present", "file": "src/lib/wa/campaigns.ts", "pattern": "optedOut" }
+      ]
+    },
+    {
       "id": "CRM-BRAND-COLOURS-ONLY",
       "title": "The clinic CRM portal uses only SkinFit brand colours (navy, indigo, periwinkle, blush, ivory, sand and the report green, amber and terracotta), plus white; a test fails on any other colour in crm/",
       "source": "Founder, 17 December 2026: use only our brand colours in the entire CRM portal",

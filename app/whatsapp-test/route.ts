@@ -5,11 +5,10 @@ import { WA_LAB_HTML } from "@/src/lib/wa/labShell.generated";
 export const dynamic = "force-dynamic";
 
 /** my.skinfitwellness.in/whatsapp-test: trying the WhatsApp bot apart from the CRM. Staff only. */
-export async function GET(request: Request) {
+export async function GET() {
   if (!(await getDoctorPortalStaff())) {
-    const login = new URL("/clinic/login", request.url);
-    login.searchParams.set("next", "/whatsapp-test");
-    return NextResponse.redirect(login);
+    // a relative address: behind the proxy the request's own host is not the public one
+    return new NextResponse(null, { status: 307, headers: { Location: "/clinic/login?next=%2Fwhatsapp-test" } });
   }
   return new NextResponse(WA_LAB_HTML, {
     headers: {

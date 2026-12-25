@@ -2,7 +2,7 @@
 /* ================= WhatsApp: inbox, and the bot's information with a practice chat =================
    Chats live on the server and are fetched while this page is open. The page draws itself into #wa,
    so the CRM's own refreshes do not wipe what someone is typing. */
-const WA = { tab: "inbox", phone: "", list: null, open: null, turns: [], busy: false, draft: {}, sig: "" };
+const WA = { tab: "inbox", phone: "", list: null, open: null, turns: [], busy: false, draft: {}, sig: "", filter: "all", find: "" };
 const WA_WHO = { customer: "", bot: "Bot", staff: "CRM", phone: "Phone" };
 
 function pageChats() {
@@ -65,7 +65,11 @@ function waDraw() {
 }
 
 function waInboxHtml() {
-  const chats = WA.list.chats, o = WA.open && WA.open.chat;
+  const o = WA.open && WA.open.chat, all = WA.list.chats, q = WA.find.toLowerCase();
+  const tests = { all: () => true, unread: (c) => c.unread, needs: (c) => c.needsStaff, paused: (c) => !c.botOn };
+  const chips = [["all", "All"], ["unread", "Unread"], ["needs", "Needs you"], ["paused", "Bot paused"]]
+    .map(([k, label]) => `<button type="button" class="btn small ${WA.filter === k ? "primary" : ""}" data-act="wafilter" data-v="${k}">${label} ${all.filter(tests[k]).length}</button>`).join("");
+  const chats = all.filter(tests[WA.filter]).filter((c) => !q || (waName(c) + " " + c.phone).toLowerCase().includes(q)).slice(0, 200);
   const rows = chats.map((c) => `<button type="button" class="wa-row ${c.phone === WA.phone ? "on" : ""}" data-act="waopen" data-id="${esc(c.phone)}"><b>${esc(waName(c))}</b>${c.needsStaff ? '<span class="tag bad">needs you</span>' : ""}${c.unread ? `<span class="tag info">${c.unread}</span>` : ""}<small>${esc(c.lastText)}</small></button>`).join("");
   let right = '<div class="empty">Choose a chat</div>';
   if (o) {
@@ -75,13 +79,14 @@ function waInboxHtml() {
       ${late ? '<div class="sub">More than 24 hours since their last message. WhatsApp only allows an approved template now.</div>'
         : `<form class="wa-send" data-waform="send"><input id="wa-text" autocomplete="off" placeholder="Type a reply" value="${esc(WA.draft[o.phone] || "")}"><button class="btn primary">Send</button></form>`}`;
   }
-  return `<div class="wa-grid"><div class="card wa-list">${rows || '<div class="empty">No chats yet</div>'}</div><div class="card">${right}</div></div>`;
+  return `<div class="wa-chips">${chips}<input id="wa-find" placeholder="Search name or number" value="${esc(WA.find)}"></div><div class="wa-grid"><div class="card wa-list">${rows || '<div class="empty">No chats here</div>'}</div><div class="card">${right}</div></div>`;
 }
 
 function waBotHtml() {
   const s = WA.list.settings;
   return `<div class="cols2"><div class="card"><h3><span class="grow">What the bot knows</span><button class="btn small ${s.enabled ? "" : "primary"}" data-act="waenable">${s.enabled ? "Turn bot off" : "Turn bot on"}</button></h3>
-    <p class="sub">The bot is <b class="ink">${s.enabled ? "ON: it replies to people who message the clinic" : "OFF"}</b>. Paste services, prices, timings, both addresses and common questions. It answers only from this.</p>
+    <p class="sub">The bot is <b class="ink">${s.enabled ? "ON: it replies to people who message the clinic" : "OFF"}</b>. Prices, both addresses, common questions and the way it talks are already built in. Write here only what is new or different, such as an offer or a holiday; it wins over the built-in information.</p>
+    <p class="wa-switches"><button type="button" class="btn small" data-act="waswitch" data-v="followups">Follow-ups: ${s.followups ? "on" : "off"}</button><button type="button" class="btn small" data-act="waswitch" data-v="photos">Look at photos: ${s.photos ? "on" : "off"}</button><button type="button" class="btn small" data-act="wabrochure">${s.brochure ? "Replace brochure" : "Upload brochure"}</button><input type="file" id="wa-brochure" accept="application/pdf" hidden>${s.brochure ? `<a href="/api/whatsapp/brochure" target="_blank" rel="noopener">${esc(s.brochure)}</a>` : ""}</p>
     <form data-waform="knowledge"><div class="field"><textarea id="wa-know" rows="18">${esc(WA.draft.knowledge ?? s.knowledge)}</textarea></div><div class="actions"><button type="button" class="btn" data-act="wafile">Add from a text file</button><input type="file" id="wa-file" accept=".txt,.md,.csv,text/plain" hidden><button class="btn primary">Save</button></div></form></div>
     <div class="card"><h3><span class="grow">Practice chat</span><button class="btn small ghost" data-act="waclear">Start again</button></h3><p class="sub">Nothing here is sent to anyone.</p>
     <div class="wa-thread">${WA.turns.map((t) => waBubble(t.dir, t.who || "", t.text)).join("")}${WA.busy ? '<div class="sub">Writing</div>' : ""}</div>
@@ -100,6 +105,24 @@ ACT.waenable = () => {
   confirmBox("Turn the bot on? It will reply by itself to people who message the clinic.", () => waDo({ action: "botEnabled", on }, "Bot turned on"), "Turn on");
 };
 ACT.waclear = () => { WA.turns = []; waDraw(); };
+ACT.wafilter = (el) => { WA.filter = el.dataset.v; WA.sig = ""; waDraw(); };
+ACT.waswitch = (el) => {
+  const key = el.dataset.v, on = !WA.list.settings[key];
+  const what = key === "followups" ? "The bot will nudge quiet chats after 30 minutes and after 22 hours." : "Photos people send will be shown to the AI (OpenAI) so the bot can respond. It will not diagnose.";
+  if (!on) return waDo({ action: key, on }, "Turned off");
+  confirmBox(what + " Turn on?", () => waDo({ action: key, on }, "Turned on"), "Turn on");
+};
+ACT.wabrochure = () => $("#wa-brochure").click();
+document.addEventListener("change", async (e) => {
+  if (e.target.id !== "wa-brochure" || !e.target.files[0]) return;
+  const form = new FormData(); form.append("file", e.target.files[0]);
+  toast("Uploading");
+  try {
+    const res = await fetch(API + "/brochure", { method: "POST", credentials: "same-origin", body: form });
+    if (!res.ok) { const j = await res.json().catch(() => ({})); throw new Error(j.message || "Upload failed (" + res.status + ")"); }
+    toast("Brochure saved"); await waLoad();
+  } catch (er) { toast(er.message, true); }
+});
 ACT.wafile = () => $("#wa-file").click();
 document.addEventListener("change", async (e) => {
   if (e.target.id !== "wa-file" || !e.target.files[0]) return;
@@ -111,6 +134,7 @@ document.addEventListener("input", (e) => {
   if (e.target.id === "wa-text") WA.draft[WA.phone] = e.target.value;
   if (e.target.id === "wa-know") WA.draft.knowledge = e.target.value;
   if (e.target.id === "wa-try") WA.draft.try = e.target.value;
+  if (e.target.id === "wa-find") { WA.find = e.target.value; WA.sig = ""; waDraw(); }
 });
 document.addEventListener("submit", async (e) => {
   const form = e.target.closest("[data-waform]"); if (!form) return;
