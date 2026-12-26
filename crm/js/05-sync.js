@@ -108,7 +108,7 @@ async function poll() {
     if (changed) {
       DBV++; IX = null;
       const typing = document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) && document.activeElement.closest("#app") && !document.activeElement.dataset.ui;
-      if (!modalEl && !/^#\/invoice\//.test(location.hash) && !typing) render();
+      if (!modalEl && !/^#\/invoice\//.test(location.hash) && !typing && !calDragging()) render();
     }
   } catch (e) { if (e instanceof AuthError) sessionEnded(); else setSaveNote("Offline. Will keep trying…", true); }
 }

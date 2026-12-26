@@ -244,6 +244,11 @@ table.t.plain td{border-radius:0!important;border-left:0!important}
 .cal-col .slot:hover::after{content:attr(data-label);position:absolute;left:9px;top:50%;transform:translateY(-50%);font-size:11px;color:var(--mute)}
 .ev{position:absolute;border-radius:9px;padding:4px 9px;font-size:12px;line-height:1.25;overflow:hidden;cursor:pointer;color:var(--navy);box-shadow:0 1px 3px rgba(30,27,49,.18)}
 .ev:hover{box-shadow:0 3px 10px rgba(30,27,49,.2);z-index:3}
+.cal-col .ev{cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.cal-col .ev.ev-moving{opacity:.35}
+.cal-col .ev.ev-ghost{pointer-events:none;z-index:6;opacity:.95;box-shadow:0 10px 24px rgba(30,27,49,.3)}
+.ev .ev-when{float:right;font-weight:700;font-size:11px;margin-left:6px}
+body.cal-dragging,body.cal-dragging *{cursor:grabbing!important}
 .ev b{display:block;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ev .ev-line{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11.5px}
 .ev.s-scheduled{background:var(--peri);color:#fff}

@@ -94,7 +94,7 @@ function calendarView() {
       return `<div class="ev s-${e.status}" style="top:${top}px;height:${dur}px;left:calc(${(l / n) * 100}% + 2px);width:calc(${100 / n}% - 4px)" data-act="openappt" data-id="${e.id}" title="${esc(personName(e) + " · " + STATUS_LABEL[e.status] + " · " + plain)}"><b>${esc(personName(e))}</b><div class="ev-line">${esc(plain)}</div>${mid ? `<div class="ev-line">${fmtTime(e.start)}${tall ? " · " + esc(STATUS_LABEL[e.status]) : ""}</div>` : ""}</div>`;
     }).join("");
     const now = col.key === todayKey() || (!week) ? "" : "";
-    return `<div class="cal-col">${slots.join("")}${html}</div>`;
+    return `<div class="cal-col" data-date="${week ? col.key : U.date}" data-staff="${week ? "" : col.key}">${slots.join("")}${html}</div>`;
   }).join("");
   const nowMin = ist(new Date().toISOString()).min, showNow = days.includes(todayKey()) && nowMin >= h0 * 60 && nowMin <= h1 * 60;
   const times = []; for (let h = h0; h < h1; h++) times.push(`<div>${h % 12 || 12} ${h < 12 ? "AM" : "PM"}</div>`);

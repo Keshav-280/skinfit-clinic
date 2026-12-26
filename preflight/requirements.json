@@ -1722,6 +1722,15 @@
       ]
     },
     {
+      "id": "CRM-CALENDAR-DRAG",
+      "title": "In the CRM calendar an appointment can be dragged to another time (and another person in Day view); nothing is saved until the move is confirmed",
+      "source": "Founder, 26 December 2026: drag an appointment to reschedule it",
+      "checks": [
+        { "type": "present", "file": "crm/js/21-drag.js", "pattern": "id=\\\"mv-yes\\\"" },
+        { "type": "present", "file": "crm/js/05-sync.js", "pattern": "calDragging\\(\\)" }
+      ]
+    },
+    {
       "id": "WA-BOT-RULES",
       "title": "The bot never diagnoses or invents, follows the two-message rules and quotes only listed prices",
       "source": "Founder, 25 December 2026: build what Grexa did before the subscription ends",
