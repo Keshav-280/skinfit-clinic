@@ -10,7 +10,7 @@ export function sanitizeClinicPortalNext(
     return CLINIC_PORTAL_DEFAULT;
   }
   const medixora = /^\/medixora-reports(\/[A-Za-z0-9-]*)?$/.test(trimmed);
-  if (trimmed === "/crm" || trimmed === "/whatsapp-test") return trimmed; // the clinic CRM and the WhatsApp test page
+  if (trimmed === "/crm" || trimmed === "/whatsapp-test" || trimmed === "/grading") return trimmed; // the clinic CRM, WhatsApp test page and photo grading
   if (!medixora && !trimmed.startsWith("/clinic/")) return CLINIC_PORTAL_DEFAULT;
   if (trimmed === "/clinic/login") return CLINIC_PORTAL_DEFAULT;
   return trimmed;

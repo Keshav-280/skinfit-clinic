@@ -1731,6 +1731,15 @@
       ]
     },
     {
+      "id": "PHOTO-GRADING",
+      "title": "Staff grade up to 250 photos A to D per concern on a phone at /grading; face photos are staff only and never in the code",
+      "source": "Founder, 27 December 2026: grade 200-250 pics A-D, usable on phone without the laptop",
+      "checks": [
+        { "type": "present", "file": "app/api/grading/photo/route.ts", "pattern": "crmGuard" },
+        { "type": "present", "file": "src/lib/grading/rules.ts", "pattern": "MAX_PHOTOS = 250" }
+      ]
+    },
+    {
       "id": "WA-BOT-RULES",
       "title": "The bot never diagnoses or invents, follows the two-message rules and quotes only listed prices",
       "source": "Founder, 25 December 2026: build what Grexa did before the subscription ends",
