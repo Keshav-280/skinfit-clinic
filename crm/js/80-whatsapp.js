@@ -29,7 +29,7 @@ ACT.wanewlead = (el) => {
 
 /* ---------- reminders and campaigns, two more tabs of the WhatsApp page ---------- */
 const WX = { rem: null, camps: null, loading: {}, form: {} };
-function waMoreTabs() { return [["reminders", "Reminders", SVG.note], ["campaigns", "Campaigns", SVG.users]]; }
+function waMoreTabs() { return [["reminders", "Messages", SVG.note], ["campaigns", "Campaigns", SVG.users]]; }
 async function wxLoad(key) {
   if (WX.loading[key]) return;
   WX.loading[key] = true;
@@ -46,25 +46,91 @@ function waMorePage(key) {
   if (!data) { wxLoad(key); return '<div class="card"><div class="empty">Loading</div></div>'; }
   return key === "reminders" ? wxReminders() : wxCampaigns();
 }
+const WX_EVENTS = [["added", "Booking confirmed"], ["moved", "Time changed"], ["cancelled", "Cancelled"], ["noshow", "Missed visit"]];
+const wxKind = (k) => {
+  const e = WX_EVENTS.find((x) => x[0] === k.split(":")[0]); if (e) return e[1];
+  const m = +k.slice(1); return (m % 1440 === 0 && m > 1440 ? m / 1440 + " days" : m % 60 === 0 ? m / 60 + " hours" : m + " minutes") + " before";
+};
+/* the wording with an example filled in, the way the person would read it */
+const wxFill = (text) => {
+  const s = WX.rem.settings, ex = { name: "Priya", clinic: s.orgName, date: "Wed, 6 Jan", time: "5:00 PM", address: s.address, phone: s.phone };
+  return String(text || "").replace(/\{(\w+)\}/g, (w, k) => ex[k] ?? w);
+};
+/* a list of wordings (never template names) and the chosen one in full */
+function wxPicker(key, m) {
+  const list = WX.rem.choices.filter((c) => c.status === "APPROVED");
+  const seen = new Set(), options = [];
+  for (const c of list.some((c) => c.template === m.template) ? list : [{ ...m }, ...list]) {
+    if (seen.has(c.text) && c.template !== m.template) continue;
+    seen.add(c.text);
+    options.push(`<option value="${esc(c.template)}" ${c.template === m.template ? "selected" : ""}>${esc(wxFill(c.text).replace(/\s+/g, " ").slice(0, 90))}</option>`);
+  }
+  return `<div class="field"><select data-wxmsg="${esc(key)}" aria-label="Message">${options.join("")}</select></div><div class="wa-msg out" style="max-width:520px;align-self:flex-start;margin-bottom:6px">${esc(wxFill(m.text))}</div>`;
+}
+const wxOnOff = (key, on) => `<button type="button" class="btn small ${on ? "primary" : ""}" data-act="wxswitch" data-v="${esc(key)}">${on ? "On" : "Off"}</button>`;
 function wxReminders() {
   const s = WX.rem.settings;
-  const sw = (k, label) => `<button type="button" class="btn small ${s[k] ? "primary" : ""}" data-act="wxswitch" data-v="${k}">${label}: ${s[k] ? "on" : "off"}</button>`;
-  const rows = WX.rem.recent.map((r) => `<tr><td><b class="ink">${esc(r.name)}</b></td><td>${r.kind === "24h" ? "A day before" : "30 minutes before"}</td><td class="nowrap">${fmtDT(r.start)}</td><td>${r.error ? `<span class="tag bad">Not sent</span> <small class="muted">${esc(r.error)}</small>` : '<span class="tag good">Sent</span>'}</td></tr>`).join("");
-  return `<div class="card"><h3>Appointment reminders</h3><p class="sub">Sent on WhatsApp for appointments in the calendar that are scheduled or confirmed. Meta charges for each message.</p>
-    <p class="wa-switches">${sw("on24", "A day before")}${sw("on30", "30 minutes before")}</p>
-    <form data-wxform="reminders">${wxField("wx-template24", "Approved template, a day before", s.template24, 'pattern="[a-z0-9_]+" required')}${wxField("wx-template30", "Approved template, 30 minutes before", s.template30, 'pattern="[a-z0-9_]+" required')}
-    ${wxField("wx-orgName", "Clinic name in the message", s.orgName, "required")}${wxField("wx-address", "Address in the message", s.address, "required")}${wxField("wx-phone", "Phone in the message", s.phone, "required")}
-    <div class="actions"><button class="btn primary">Save</button></div></form></div>
-    <div class="card" style="overflow:auto"><h3>Sent lately</h3>${rows ? `<table class="t plain"><thead><tr><th>Person</th><th>Reminder</th><th>Appointment</th><th>Result</th></tr></thead><tbody>${rows}</tbody></table>` : '<div class="empty">None yet</div>'}</div>`;
+  const staff = staffList().map((p) => `<option value="${esc(p.id)}" ${p.id === s.botStaffId ? "selected" : ""}>${esc(p.name)}</option>`).join("");
+  const reminders = s.reminders.map((r) => `<div style="border-top:1px solid var(--linen);padding:12px 0">
+    <p class="wa-switches"><input type="number" min="1" max="336" value="${r.amount}" data-wxamount="${esc(r.id)}" aria-label="How long before" style="width:80px">
+    <select data-wxunit="${esc(r.id)}" aria-label="Minutes, hours or days">${["minutes", "hours", "days"].map((u) => `<option ${u === r.unit ? "selected" : ""}>${u}</option>`).join("")}</select><span>before the appointment</span>
+    ${wxOnOff("r:" + r.id, r.on)}<button type="button" class="btn small ghost" data-act="wxremove" data-v="${esc(r.id)}">Remove</button></p>${wxPicker("r:" + r.id, r)}</div>`).join("");
+  const events = WX_EVENTS.map(([k, label]) => `<div style="border-top:1px solid var(--linen);padding:12px 0"><p class="wa-switches"><b class="ink">${label}</b>${wxOnOff("e:" + k, s.events[k].on)}</p>${wxPicker("e:" + k, s.events[k])}</div>`).join("");
+  const waiting = WX.rem.choices.filter((c) => c.status !== "APPROVED" && c.template.startsWith("kaiceo_")).map((c) => `<p class="sub"><span class="tag ${c.status === "REJECTED" ? "bad" : "warn"}">${c.status === "REJECTED" ? "Refused" : "Waiting for approval"}</span> ${esc(wxFill(c.text).replace(/\s+/g, " ").slice(0, 100))}</p>`).join("");
+  const rows = WX.rem.recent.map((r) => `<tr><td><b class="ink">${esc(r.name)}</b></td><td>${esc(wxKind(r.kind))}</td><td class="nowrap">${fmtDT(r.start)}</td><td>${r.error ? `<span class="tag bad">Not sent</span> <small class="muted">${esc(r.error)}</small>` : '<span class="tag good">Sent</span>'}</td></tr>`).join("");
+  return `${WX.rem.choicesError ? `<div class="as-warn">${esc(WX.rem.choicesError)}</div>` : ""}
+    <div class="card"><h3><span class="grow">Reminders</span><button type="button" class="btn small" data-act="wxadd">+ Add reminder</button></h3><p class="sub">Sent on WhatsApp before appointments that are scheduled or confirmed.</p>${reminders || '<div class="empty">No reminders</div>'}</div>
+    <div class="card"><h3>Booking messages</h3><p class="sub">Sent when staff save the change.</p>${events}</div>
+    <div class="card"><h3>Write a new message</h3><p class="sub">WhatsApp has to approve it before it can be chosen above. Use {name}, {date}, {time}, {address}, {phone} or {clinic} where those should appear.</p>
+    <form data-wxform="newmessage"><div class="field"><textarea id="wx-new" data-wx rows="5" aria-label="New message" placeholder="Hi {name}, we look forward to seeing you on {date} at {time}. Call {phone} if you need help.">${wxVal("wx-new")}</textarea></div><div class="actions"><button class="btn primary">Send for approval</button></div></form>${waiting}</div>
+    <div class="card"><h3>Booking by the bot</h3><p class="sub">When on, the bot puts a visit in the calendar after the person says yes to a date, time and clinic. It books only free times inside working hours, in this person's column. Check these bookings.</p>
+    <p class="wa-switches">${wxOnOff("bot", s.botBooking)}<label for="wx-staff">Books into</label><select id="wx-staff" data-wxstaff><option value="">Choose a person</option>${staff}</select></p>
+    <form data-wxform="reminders">${wxField("wx-address", "Koramangala address in messages", s.address, "required")}<div class="actions"><button class="btn">Save address</button></div></form></div>
+    <div class="card" style="overflow:auto"><h3>Sent lately</h3>${rows ? `<table class="t plain"><thead><tr><th>Person</th><th>Message</th><th>Appointment</th><th>Result</th></tr></thead><tbody>${rows}</tbody></table>` : '<div class="empty">None yet</div>'}</div>`;
+}
+async function wxSave(patch, done) {
+  try { WX.rem.settings = (await waApi("/reminders", { ...WX.rem.settings, ...patch })).settings; toast(done); } catch (e) { toast(e.message, true); }
+  WA.sig = ""; waDraw();
+}
+/* "r:<id>" is a reminder, "e:<kind>" a booking message: change one of them and save */
+function wxChange(key, change, done) {
+  const s = WX.rem.settings, [type, id] = key.split(":");
+  if (type === "r") return wxSave({ reminders: s.reminders.map((r) => (r.id === id ? { ...r, ...change } : r)) }, done);
+  return wxSave({ events: { ...s.events, [id]: { ...s.events[id], ...change } } }, done);
 }
 ACT.wxswitch = (el) => {
-  const k = el.dataset.v, on = !WX.rem.settings[k];
-  const save = async () => {
-    try { WX.rem.settings = (await waApi("/reminders", { ...WX.rem.settings, [k]: on })).settings; toast(on ? "Turned on" : "Turned off"); WA.sig = ""; waDraw(); } catch (e) { toast(e.message, true); }
-  };
-  if (!on) return save();
-  confirmBox("Turn these reminders on? Clients and leads with appointments will get a WhatsApp message.", save, "Turn on");
+  const key = el.dataset.v, s = WX.rem.settings, [type, id] = key.split(":");
+  const on = !(key === "bot" ? s.botBooking : type === "r" ? s.reminders.find((r) => r.id === id).on : s.events[id].on);
+  const apply = () => (key === "bot" ? wxSave({ botBooking: on }, on ? "Turned on" : "Turned off") : wxChange(key, { on }, on ? "Turned on" : "Turned off"));
+  if (!on) return apply();
+  if (key === "bot" && !s.botStaffId) return toast("Choose who the bot books into first", true);
+  confirmBox(key === "bot" ? "Let the bot book visits into the calendar by itself?" : "Turn this message on? Clients and leads will get it on WhatsApp.", apply, "Turn on");
 };
+ACT.wxadd = () => {
+  const s = WX.rem.settings;
+  if (s.reminders.length >= 6) return toast("Six reminders at most", true);
+  const hours = [2, 1, 3, 4, 6, 12, 48, 72].find((h) => !s.reminders.some((r) => (r.unit === "hours" && r.amount === h) || (r.unit === "days" && r.amount * 24 === h)));
+  const like = s.events.added;
+  const base = s.reminders[0] || { template: "", language: like.language, blanks: like.blanks, text: "" };
+  wxSave({ reminders: [...s.reminders, { id: uid("r"), on: false, amount: hours, unit: "hours", template: base.template, language: base.language, blanks: base.blanks, text: base.text }] }, "Reminder added. Choose its time and message, then turn it on");
+};
+ACT.wxremove = (el) => confirmBox("Remove this reminder?", () => wxSave({ reminders: WX.rem.settings.reminders.filter((r) => r.id !== el.dataset.v) }, "Removed"), "Remove");
+document.addEventListener("change", (e) => {
+  const d = e.target.dataset; if (!d || !WX.rem) return;
+  if ("wxstaff" in d) return wxSave({ botStaffId: e.target.value, ...(e.target.value ? {} : { botBooking: false }) }, "Saved");
+  if (d.wxmsg) {
+    const c = WX.rem.choices.find((x) => x.template === e.target.value);
+    if (c) wxChange(d.wxmsg, { template: c.template, language: c.language, blanks: c.blanks, text: c.text }, "Saved");
+    return;
+  }
+  const id = d.wxamount || d.wxunit; if (!id) return;
+  const r = WX.rem.settings.reminders.find((x) => x.id === id);
+  const amount = d.wxamount ? Math.floor(+e.target.value) : r.amount, unit = d.wxunit ? e.target.value : r.unit;
+  const minutes = amount * (unit === "days" ? 1440 : unit === "hours" ? 60 : 1);
+  const taken = WX.rem.settings.reminders.some((x) => x.id !== id && x.amount * (x.unit === "days" ? 1440 : x.unit === "hours" ? 60 : 1) === minutes);
+  if (!(minutes >= 10 && minutes <= 20160) || taken) { toast(taken ? "There is already a reminder at that time" : "Choose between 10 minutes and 14 days", true); WA.sig = ""; return waDraw(); }
+  wxChange("r:" + id, { amount, unit }, "Saved");
+});
 const WX_GROUPS = [["tocall", "Leads to call"], ["contacted", "Contacted leads"], ["booked", "Booked leads"], ["clients", "Clients"]];
 function wxCampaigns() {
   const rows = WX.camps.map((c) => `<tr><td><b class="ink">${esc(c.name)}</b><br><small class="muted">${esc(c.template)}</small></td><td>${c.total}</td><td>${c.sent}</td><td>${c.delivered}</td><td>${c.read}</td><td>${c.failed}</td><td class="nowrap">${fmtDT(c.at)}</td></tr>`).join("");
@@ -84,9 +150,12 @@ document.addEventListener("submit", async (e) => {
   const v = (id) => ($("#" + id).value || "").trim();
   try {
     if (form.dataset.wxform === "reminders") {
-      const settings = { ...WX.rem.settings, template24: v("wx-template24"), template30: v("wx-template30"), orgName: v("wx-orgName"), address: v("wx-address"), phone: v("wx-phone") };
-      WX.rem.settings = (await waApi("/reminders", settings)).settings;
-      WX.form = {}; toast("Saved"); WA.sig = ""; waDraw(); return;
+      delete WX.form["wx-address"];
+      return wxSave({ address: v("wx-address") }, "Saved");
+    }
+    if (form.dataset.wxform === "newmessage") {
+      await waApi("/reminders", { newMessage: v("wx-new") });
+      delete WX.form["wx-new"]; toast("Sent to WhatsApp for approval"); WX.rem = null; WA.sig = ""; return waDraw();
     }
     const body = { name: v("wx-name"), template: v("wx-template"), language: v("wx-lang") || "en", blanks: v("wx-blanks").split("\n").map((x) => x.trim()).filter(Boolean), headerImage: v("wx-image"), groups: WX_GROUPS.map(([k]) => k).filter((k) => $("#wx-g-" + k).checked) };
     const { count } = await waApi("/campaigns", { ...body, action: "count" });

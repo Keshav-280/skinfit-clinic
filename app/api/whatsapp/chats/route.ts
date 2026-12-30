@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { crmGuard, noStore } from "@/src/lib/crm/guard";
+import { getReminderSettings } from "@/src/lib/crm/reminders";
 import { botAnswer } from "@/src/lib/wa/bot";
 import { insideReplyWindow, MAX_TEXT, type ChatTurn } from "@/src/lib/wa/core";
 import { sendText, waConnected } from "@/src/lib/wa/send";
@@ -68,9 +69,10 @@ export async function POST(request: Request) {
         .map((t) => (t ?? {}) as Record<string, unknown>)
         .filter((t) => typeof t.text === "string" && (t.dir === "in" || t.dir === "out"))
         .map((t) => ({ dir: t.dir as "in" | "out", text: String(t.text).slice(0, MAX_TEXT) }));
-      const answer = await botAnswer((await botSettings()).knowledge, turns);
+      const answer = await botAnswer((await botSettings()).knowledge, turns, undefined, (await getReminderSettings()).botBooking);
       if (!answer) return bad("The bot could not answer. Check that the OpenAI key is set on the server.", 502);
-      return NextResponse.json({ answer });
+      const b = answer.booking;
+      return NextResponse.json({ answer: b ? { ...answer, reply: `${answer.reply}\n(Practice only: this would book ${b.date} at ${b.time}, ${b.clinic})` } : answer });
     }
     default:
       return bad("Unknown action");

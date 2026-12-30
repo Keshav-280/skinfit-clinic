@@ -1822,12 +1822,22 @@
     },
     {
       "id": "KAICEO-REMINDERS-CAMPAIGNS",
-      "title": "Appointment reminders (a day and 30 minutes before) are off until staff switch them on and are never sent twice; campaigns need a confirm and skip people who stopped",
+      "title": "Appointment reminders (any times staff set, message picked by its wording) are off until switched on and are never sent twice; campaigns need a confirm and skip people who stopped",
       "source": "Founder, 30 December 2026",
       "checks": [
         { "type": "test", "file": "src/lib/crm/reminderRules.test.ts" },
         { "type": "present", "file": "src/lib/crm/reminders.ts", "pattern": "ON CONFLICT DO NOTHING RETURNING kind" },
         { "type": "present", "file": "src/lib/crm/audience.ts", "pattern": "wa_optout" }
+      ]
+    },
+    {
+      "id": "KAICEO-BOOKING",
+      "title": "Booking messages and booking by the bot are off until staff switch them on; the bot books only a confirmed, free time inside working hours; loading many appointments sends nothing",
+      "source": "Founder, 30 December 2026",
+      "checks": [
+        { "type": "test", "file": "src/lib/crm/botBookingRules.test.ts" },
+        { "type": "present", "file": "src/lib/crm/reminders.ts", "pattern": "events\\.length > 5" },
+        { "type": "present", "file": "src/lib/crm/botBooking.ts", "pattern": "staffFree\\(" }
       ]
     },
     {

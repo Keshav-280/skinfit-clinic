@@ -1,4 +1,6 @@
 import "server-only";
+import { bookFromChat } from "@/src/lib/crm/botBooking";
+import { getReminderSettings } from "@/src/lib/crm/reminders";
 import { kaiceoAddLeads, kaiceoBotNote } from "@/src/lib/crm/waLeads";
 import { botAnswer } from "@/src/lib/wa/bot";
 import { botMayReply, optCommand, START_REPLY, STOP_REPLY, type ParsedWebhook, type WaIncoming } from "@/src/lib/wa/core";
@@ -11,9 +13,13 @@ async function reply(m: WaIncoming): Promise<void> {
   const turns = await history(m.phone);
   // a newer message has arrived meanwhile: that one gets the answer
   if (turns[turns.length - 1]?.text !== m.text) return;
-  const answer = await botAnswer(settings.knowledge, turns, settings.photos ? await photoOf(m) : undefined);
+  const calendar = await getReminderSettings();
+  const answer = await botAnswer(settings.knowledge, turns, settings.photos ? await photoOf(m) : undefined, calendar.botBooking);
   if (!answer) return flagNeedsStaff(m.phone);
-  for (const text of answer.replies) {
+  // when the person has just said yes to a time, the system's own message replaces the model's wording
+  const booked = calendar.botBooking && answer.booking ? await bookFromChat(m.phone, chat.name, answer.booking, answer.concern, calendar.botStaffId) : null;
+  if (booked && !booked.ok) answer.handoff = answer.handoff || booked.handoff;
+  for (const text of booked ? [booked.text] : answer.replies) {
     const sent = await sendText(m.phone, text);
     if (!sent.ok) {
       console.error("[wa send]", sent.detail);
