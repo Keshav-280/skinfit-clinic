@@ -23,3 +23,13 @@ export function fileKind(type: string, size: number): { kind: FileKind } | { err
   if (size > MAX_FILE[kind]) return { error: `Too large: ${kind === "image" ? "photos" : "files"} can be ${MAX_FILE[kind] / 1_000_000} MB at most.` };
   return { kind };
 }
+
+/** A picture or video for the top of a message, told apart by the file's own first bytes. */
+export function headerMedia(data: Uint8Array): { type: "image/jpeg" | "image/png" | "video/mp4" } | { error: string } {
+  const text = (from: number, to: number) => String.fromCharCode(...data.subarray(from, to));
+  const type = data[0] === 0xff && data[1] === 0xd8 ? "image/jpeg" : text(1, 4) === "PNG" ? "image/png" : text(4, 8) === "ftyp" ? "video/mp4" : null;
+  if (!type) return { error: "Use a JPG or PNG picture, or an MP4 video." };
+  const max = type === "video/mp4" ? MAX_FILE.video : MAX_FILE.image;
+  if (data.length > max) return { error: `Too large: ${type === "video/mp4" ? "a video" : "a picture"} can be ${max / 1_000_000} MB at most.` };
+  return { type };
+}

@@ -32,7 +32,7 @@ function msgSelect(p, key, ctx) {
   const o = msgChosen(p); if (!o) return;
   o.fields.forEach((f, i) => (WX.form[p + "-f" + i] = msgDefault(f, ctx)));
   // a picture uploaded here is served by this system, so its link fills itself in
-  WX.form[p + "-img"] = o.image && o.template.startsWith("kaiceo_") ? location.origin + "/api/whatsapp/picture?name=" + o.template : "";
+  WX.form[p + "-img"] = o.media && o.template.startsWith("kaiceo_") ? location.origin + "/api/whatsapp/picture?name=" + o.template + (o.media === "video" ? "&kind=video" : "") : "";
 }
 function msgPicker(p, ctx) {
   WX.ctx = WX.ctx || {}; WX.ctx[p] = ctx;
@@ -41,8 +41,11 @@ function msgPicker(p, ctx) {
   const o = msgChosen(p);
   const options = WX.opts.map((x) => `<option value="${esc(msgKey(x))}" ${o && msgKey(x) === msgKey(o) ? "selected" : ""}>${esc((String(x.category).toUpperCase() === "MARKETING" ? "Offer: " : "") + x.text.replace(/\s+/g, " ").slice(0, 90))}</option>`).join("");
   const fields = o ? o.fields.map((f, i) => `<div class="field"><label for="${p}-f${i}">${esc(f[0].toUpperCase() + f.slice(1))}</label><input id="${p}-f${i}" data-wx data-wxfill="${p}" value="${esc(WX.form[p + "-f" + i] || "")}"></div>`).join("") : "";
-  const image = o && o.image ? `<div class="field"><label for="${p}-img">Link to the picture on top</label><input id="${p}-img" data-wx value="${wxVal(p + "-img")}" placeholder="https://"></div>` : "";
-  return `<div class="field"><select data-wxpick="${p}" aria-label="Message"><option value="">Choose a message</option>${options}</select></div>${o ? `${fields}${image}<div class="wa-msg out" id="${p}-preview" style="max-width:520px;margin-bottom:8px">${esc(msgPreview(p, o))}</div>` : ""}`;
+  const link = WX.form[p + "-img"] || "";
+  const video = o && o.media === "video";
+  // every send may carry its own picture or video; an approved message without one on top cannot be given one
+  const media = o && o.media ? `<div class="field" style="margin-bottom:8px"><p class="wa-switches"><button type="button" class="btn small" data-act="msgupload" data-p="${p}">${link ? "Change" : "Upload"} the ${video ? "video" : "picture"}</button><input type="file" id="${p}-file" data-wxmedia="${p}" accept="${video ? "video/mp4" : "image/jpeg,image/png"}" hidden><span class="sub">${video ? "MP4, up to 16 MB" : "JPG or PNG, up to 5 MB"}</span></p>${link ? (video ? `<video controls preload="metadata" src="${esc(link)}" style="max-width:260px;border-radius:12px"></video>` : `<img src="${esc(link)}" alt="Picture on the message" style="max-width:260px;border-radius:12px">`) : ""}</div>` : "";
+  return `<div class="field"><select data-wxpick="${p}" aria-label="Message"><option value="">Choose a message</option>${options}</select></div>${o ? `${media}${fields}<div class="wa-msg out" id="${p}-preview" style="max-width:520px;margin-bottom:8px">${esc(msgPreview(p, o))}</div>` : ""}`;
 }
 /* everything needed to send, or null after saying what is missing */
 function msgRead(p) {
@@ -50,8 +53,8 @@ function msgRead(p) {
   if (!o) { toast("Choose a message", true); return null; }
   const values = msgValues(p, o), image = (WX.form[p + "-img"] || "").trim();
   if (values.some((v) => !v)) { toast("Fill in every blank of the message", true); return null; }
-  if (o.image && !/^https:\/\//.test(image)) { toast("Paste a link to the picture, starting with https://", true); return null; }
-  return { template: o.template, language: o.language, values, image, text: o.text };
+  if (o.media && !image) { toast(`Upload the ${o.media === "video" ? "video" : "picture"} for this message`, true); return null; }
+  return { template: o.template, language: o.language, values, image: o.media ? image : "", text: o.text };
 }
 document.addEventListener("change", (e) => {
   const p = e.target.dataset && e.target.dataset.wxpick; if (!p) return;
@@ -61,6 +64,19 @@ document.addEventListener("input", (e) => {
   const p = e.target.dataset && e.target.dataset.wxfill; if (!p) return;
   WX.form[e.target.id] = e.target.value;
   const o = msgChosen(p), box = document.getElementById(p + "-preview"); if (o && box) box.textContent = msgPreview(p, o);
+});
+
+ACT.msgupload = (el) => $("#" + el.dataset.p + "-file").click();
+document.addEventListener("change", async (e) => {
+  const p = e.target.dataset && e.target.dataset.wxmedia; if (!p || !e.target.files[0]) return;
+  const form = new FormData(); form.append("file", e.target.files[0]);
+  toast("Uploading");
+  try {
+    const res = await fetch(WA_API + "/templates/media", { method: "POST", credentials: "same-origin", body: form });
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(j.message || "Upload failed (" + res.status + ")");
+    WX.form[p + "-img"] = location.origin + j.path; WA.sig = ""; waDraw();
+  } catch (er) { toast(er.message, true); }
 });
 
 /* ---------- the bottom of a chat: typing, attaching, saved messages ---------- */
@@ -161,7 +177,7 @@ function wxNewMessage() {
   return `<div class="card"><h3>Write a new message</h3><p class="sub">WhatsApp has to approve it before it can be chosen. Use {name}, {date}, {time}, {address}, {phone} or {clinic} where those should appear.</p>
     <form data-wxform="newmessage"><p class="wa-switches"><label for="wx-newkind">Kind</label><select id="wx-newkind" data-wx data-wxkind><option value="service" ${offer ? "" : "selected"}>Appointment message</option><option value="offer" ${offer ? "selected" : ""}>Offer</option></select></p>
     <div class="field"><textarea id="wx-new" data-wx rows="5" aria-label="New message" placeholder="${offer ? "Hi {name}, this month we have a special price on hydra facials at {clinic}. Reply to book your visit." : "Hi {name}, we look forward to seeing you on {date} at {time}. Call {phone} if you need help."}">${wxVal("wx-new")}</textarea></div>
-    ${offer ? '<p class="wa-switches"><label for="wx-newpic">Picture on top (optional, JPG or PNG, up to 5 MB)</label><input type="file" id="wx-newpic" accept="image/jpeg,image/png"></p><p class="sub">Offers cost more than appointment messages, and a line saying how to stop them is added at the end.</p>' : ""}
+    ${offer ? '<p class="wa-switches"><label for="wx-newpic">Picture or video on top (optional: JPG or PNG up to 5 MB, MP4 up to 16 MB)</label><input type="file" id="wx-newpic" accept="image/jpeg,image/png,video/mp4"></p><p class="sub">Offers cost more than appointment messages, and a line saying how to stop them is added at the end.</p>' : ""}
     <div class="actions"><button class="btn primary">Send for approval</button></div></form>${waiting}</div>`;
 }
 async function wxSubmitNew() {

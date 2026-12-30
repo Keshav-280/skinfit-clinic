@@ -292,7 +292,7 @@ export async function listCampaigns() {
       id: Number(r.id), name: String(r.name), template: String(r.template), total: Number(r.total), sent: Number(r.sent), failed: Number(r.failed),
       delivered: Number(old ? r.old_delivered : r.delivered), read: Number(old ? r.old_read : r.seen), at: iso(r.created_at),
       body: String(r.body ?? ""), old, cost: Number(r.cost ?? 0), leads: Number(r.leads ?? 0),
-      picture: type ? `/api/whatsapp/campaigns/picture?id=${Number(r.id)}` : String(r.picture_link ?? ""), video: type.startsWith("video/"),
+      picture: type ? `/api/whatsapp/campaigns/picture?id=${Number(r.id)}` : String(r.picture_link ?? ""), video: type.startsWith("video/") || /[?&]kind=video\b|\.mp4($|\?)/i.test(String(r.picture_link ?? "")),
     };
   });
 }

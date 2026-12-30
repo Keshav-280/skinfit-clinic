@@ -35,7 +35,8 @@ export const sendText = (to: string, text: string) => post(to, { type: "text", t
 /** An approved template: the only message the clinic may send first. */
 export const sendTemplate = (to: string, name: string, language: string, values: string[], headerImage?: string) => {
   const components = [
-    ...(headerImage ? [{ type: "header", parameters: [{ type: "image", image: { link: headerImage } }] }] : []),
+    // the link to our own upload says when it is a video
+    ...(headerImage ? [{ type: "header", parameters: [/[?&]kind=video\b|\.mp4($|\?)/i.test(headerImage) ? { type: "video", video: { link: headerImage } } : { type: "image", image: { link: headerImage } }] }] : []),
     ...(values.length ? [{ type: "body", parameters: values.map((v) => ({ type: "text", text: v })) }] : []),
   ];
   return post(to, { type: "template", template: { name, language: { code: language }, components } });

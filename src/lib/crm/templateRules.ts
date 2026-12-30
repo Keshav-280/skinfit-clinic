@@ -34,7 +34,7 @@ export function toChoice(t: MetaTemplate): Choice | null {
 }
 
 /** What staff wrote, with {name} and so on, as the request that asks Meta to approve it. */
-export function toNewTemplate(written: string, stamp: number, offer = false, pictureHandle = ""): { body: Record<string, unknown> & { name: string } } | { error: string } {
+export function toNewTemplate(written: string, stamp: number, offer = false, pictureHandle = "", media: "IMAGE" | "VIDEO" = "IMAGE"): { body: Record<string, unknown> & { name: string } } | { error: string } {
   const text = written.replace(/\r/g, "").trim();
   if (text.length < 20) return { error: "Write the whole message (at least 20 characters)." };
   if (text.length > 900) return { error: "Keep the message under 900 characters." };
@@ -59,7 +59,7 @@ export function toNewTemplate(written: string, stamp: number, offer = false, pic
       language: "en",
       category: offer ? "MARKETING" : "UTILITY",
       components: [
-        ...(offer && pictureHandle ? [{ type: "HEADER", format: "IMAGE", example: { header_handle: [pictureHandle] } }] : []),
+        ...(offer && pictureHandle ? [{ type: "HEADER", format: media, example: { header_handle: [pictureHandle] } }] : []),
         { type: "BODY", text: body, ...(used.length ? { example: { body_text: [used.map((b) => SAMPLE[b])] } } : {}) },
         // offers say how to stop them; the system acts on that reply by itself
         ...(offer ? [{ type: "FOOTER", text: "Reply STOP to stop these messages" }] : []),
@@ -69,7 +69,7 @@ export function toNewTemplate(written: string, stamp: number, offer = false, pic
 }
 
 /** Any approved template staff can send by hand: from a chat, as a campaign or as the welcome message. */
-export type Option = { template: string; language: string; category: string; status: string; text: string; fields: string[]; image: boolean };
+export type Option = { template: string; language: string; category: string; status: string; text: string; fields: string[]; media: "" | "image" | "video" };
 
 export function toOption(t: MetaTemplate): Option | null {
   if (!t.name) return null;
@@ -78,8 +78,8 @@ export function toOption(t: MetaTemplate): Option | null {
   const body = of("BODY"), header = of("HEADER");
   const format = header?.format?.toUpperCase() ?? "";
   if (!body?.text || /\{\{[^\d}]/.test(body.text)) return null; // named blanks are not filled
-  // a video or document on top, a blank in the heading or in a button link would each need more than we ask for
-  if (format === "VIDEO" || format === "DOCUMENT" || format === "LOCATION" || /\{\{/.test(header?.text ?? "")) return null;
+  // a document on top, a blank in the heading or in a button link would each need more than we ask for
+  if (format === "DOCUMENT" || format === "LOCATION" || /\{\{/.test(header?.text ?? "")) return null;
   if (parts.some((c) => c.buttons?.some((b) => /\{\{/.test(b.url ?? "") || /^(COPY_CODE|OTP|FLOW|CATALOG|MPM)$/i.test(b.type ?? "")))) return null;
   const found = [...body.text.matchAll(/\{\{(\d+)\}\}/g)].map((m) => Number(m[1]));
   const count = found.length ? Math.max(...found) : 0;
@@ -91,7 +91,7 @@ export function toOption(t: MetaTemplate): Option | null {
     fields.push(fields.includes(name) ? `${name} ${i + 1}` : name);
   }
   const text = body.text.replace(/\{\{(\d+)\}\}/g, (_, n) => `{${fields[Number(n) - 1]}}`);
-  return { template: t.name, language: t.language || "en", category: String(t.category ?? ""), status: String(t.status ?? ""), text, fields, image: format === "IMAGE" };
+  return { template: t.name, language: t.language || "en", category: String(t.category ?? ""), status: String(t.status ?? ""), text, fields, media: format === "IMAGE" ? "image" : format === "VIDEO" ? "video" : "" };
 }
 
 /** The values staff gave for a chosen template, or what is wrong with them. */
@@ -99,8 +99,8 @@ export function checkFill(o: Option, values: unknown, image: unknown): { values:
   const list = Array.isArray(values) ? values.map((v) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, 300) : "")) : [];
   if (list.length !== o.fields.length || list.some((v) => !v)) return { error: "Fill in every blank of the message." };
   const link = typeof image === "string" ? image.trim() : "";
-  if (o.image && !/^https:\/\/\S{1,500}$/.test(link)) return { error: "This message has a picture on top. Paste a link to the picture, starting with https://" };
-  return { values: list, image: o.image ? link : undefined };
+  if (o.media && !/^https:\/\/\S{1,500}$/.test(link)) return { error: `This message has a ${o.media === "video" ? "video" : "picture"} on top. Upload one first.` };
+  return { values: list, image: o.media ? link : undefined };
 }
 
 /** The message as the person will read it. */
