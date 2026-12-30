@@ -1,5 +1,27 @@
 "use strict";
 /* ================= Today page, router, global search, backup, boot ================= */
+/* what was billed on one day, by kind, with and without GST (the panel Cliniceo had on its main page) */
+const DAY_KINDS = [["Product", "Products", "var(--indigo)"], ["Procedure", "Procedures", "var(--terra)"], ["Consultation", "Consultations", "var(--good)"], ["Other", "Other services", "var(--amber)"]];
+function daySales(day) {
+  const by = Object.fromEntries(DAY_KINDS.map(([k]) => [k, { incl: 0, excl: 0 }]));
+  for (const l of revLines()) {
+    if (l.dk !== day) continue;
+    const to = by[l.kind] || by.Other; // packages and anything else count as other services
+    to.incl += l.amount; to.excl += l.amount - l.tax;
+  }
+  return by;
+}
+function daySalesCard() {
+  const day = UI.today.date || todayKey(), by = daySales(day);
+  const column = (title, key, faded) => {
+    const total = r2(DAY_KINDS.reduce((s, [k]) => s + by[k][key], 0));
+    const row = (colour, label, value, strong) => `<div style="display:flex;align-items:center;gap:10px;padding:5px 0"><span style="width:16px;height:16px;border-radius:4px;flex:none;background:${colour};opacity:${faded ? 0.45 : 1}"></span><span style="flex:1">${label}</span><b class="${strong ? "ink" : ""}">${inr0(value)}</b></div>`;
+    return `<div style="flex:1;min-width:220px"><b class="ink">${title}</b>${DAY_KINDS.map(([k, label, colour]) => row(colour, label, r2(by[k][key]))).join("")}<div style="border-top:1px solid var(--linen);margin-top:4px">${row("var(--navy)", "Total", total, true)}</div></div>`;
+  };
+  return `<div class="card"><h3><span class="grow">${day === todayKey() ? "Today's billing" : "Billing on " + fmtKey(day)}</span>${dpHtml("today.date", day, "Choose date", false)}</h3>
+    <div style="display:flex;gap:28px;flex-wrap:wrap">${column("Amount including GST", "incl")}${column("Amount excluding GST", "excl", true)}</div></div>`;
+}
+
 function pageToday() {
   const t = todayKey(), I = ix();
   const todays = DB.appointments.filter((a) => dateKey(a.start) === t && a.status !== "cancelled").sort((a, b) => a.start.localeCompare(b.start));
@@ -15,6 +37,7 @@ function pageToday() {
   return `
   <div class="pagehead"><h1>Today</h1><span class="sub">${DOW[keyDow(t)]}, ${fmtKey(t)}</span><span class="grow"></span><button class="btn primary" data-act="newappt">+ Book appointment</button></div>
   <div class="kpis"><div class="kpi blue"><b>${todays.length}</b><span>Appointments today</span></div><div class="kpi orange"><b>${inClinic}</b><span>In the clinic now</span></div><div class="kpi green"><b>${inr0(paidToday)}</b><span>Collected today</span></div><div class="kpi blue"><b>${inr0(monthSvc + monthProd)}</b><span>Revenue this month<br><small>Services ${inr0(monthSvc)} · Products ${inr0(monthProd)}</small></span></div></div>
+  ${daySalesCard()}
   <div class="card"><h3><span class="grow">Today's appointments</span><a class="btn small" href="#/appointments">Open calendar</a></h3>
   ${todays.length ? `<table class="t plain"><thead><tr><th>Time</th><th>Client</th><th>Appointment for</th><th>Doctor</th><th>Type</th><th>Status</th><th></th></tr></thead><tbody>${todays.map((a) => `<tr class="row" data-act="openappt" data-id="${a.id}"><td class="nowrap">${fmtTime(a.start)}</td><td><b class="ink">${esc(personName(a))}</b>${a.leadId ? ' <span class="tag warn">lead</span>' : ""}</td><td class="wrap">${forHtml(a)}</td><td>${esc(staffName(a.staffId))}</td><td><span class="tag" style="background:${TYPE_COLOR[a.type] || "var(--linen)"}">${esc(a.type)}</span></td><td>${statusSelect(a)}</td><td class="right nowrap"><button class="btn small" data-act="resched" data-id="${a.id}">Reschedule</button> ${nextBtn(a)}</td></tr>`).join("")}</tbody></table>` : '<div class="empty"><b>No appointments today</b></div>'}</div>
   <div class="cols2">

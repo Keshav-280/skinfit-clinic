@@ -142,7 +142,7 @@ const stTag = (s) => `<span class="st st-${s}">${esc(STATUS_LABEL[s] || s)}</spa
 
 /* ================= UI plumbing ================= */
 const ACT = {}; // click actions: data-act="name"
-const UI = { appt: { view: "calendar", cal: "day", date: null, staffs: [], types: [], statuses: [], q: "", from: "", to: "", page: 0 }, clients: { q: "", filter: "", sort: "created", dir: -1, page: 0 }, bill: { q: "", status: "", from: "", to: "", page: 0 }, leads: { q: "", source: "" }, rev: null, cat: { tab: "procedures", q: "", page: 0 }, pharm: { tab: "stock", flag: "", q: "", page: 0, open: {} }, pk: { tab: "sold" }, emp: { preset: "month" } };
+const UI = { appt: { view: "calendar", cal: "day", date: null, staffs: [], types: [], statuses: [], q: "", from: "", to: "", page: 0 }, clients: { q: "", filter: "", sort: "created", dir: -1, page: 0 }, bill: { q: "", status: "", from: "", to: "", page: 0 }, leads: { q: "", source: "" }, today: { date: "" }, rev: null, cat: { tab: "procedures", q: "", page: 0 }, pharm: { tab: "stock", flag: "", q: "", page: 0, open: {} }, pk: { tab: "sold" }, emp: { preset: "month" } };
 function toast(msg, err) { const t = document.createElement("div"); t.className = "toast" + (err ? " err" : ""); t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), err ? 4200 : 2400); }
 let modalEl = null;
 function openModal(html, cls = "") {
