@@ -16,7 +16,7 @@ const TXT = {
     r_next: "Next appointment", noNext: "None booked", r_appts: "Appointments", r_consults: "Consultations", r_products: "Products bought", r_packages: "Packages",
     sessionsLeft: (n) => `${n} session${n === 1 ? "" : "s"} left`, r_phone: "Phone", r_email: "Email", r_address: "Address", notRecorded: "Not recorded",
     r_invoices: "Invoices", r_doctor: "Seen by", r_stage: "Status", r_overview: "Payments",
-    stage: { contacted: "Lead: contacted", booked: "Lead: appointment booked", came: "Came to clinic", lost: "Lead: not interested" },
+    stage: { tocall: "Lead: to call", contacted: "Lead: contacted", booked: "Lead: appointment booked", came: "Came to clinic", lost: "Lead: not interested" },
     leadNote: "Not a client yet: no visit so far.", noFacetForLead: "Not a client yet, so no payments or procedures.",
     unknown: "No patient found with that name.", which: "Which patient do you mean?", noPerson: "Say which patient, for example “Priya Francis”.",
     notUnderstood: "I could not understand that. You can ask, for example:", open: "Open profile", listen: "Listen", thinking: "Thinking…", listening: "Listening… speak now",

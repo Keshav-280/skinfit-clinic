@@ -12,6 +12,8 @@ async function api(path, body) {
   return res.json();
 }
 
+function waSeenHook() { document.title = (WA.unread ? "(" + WA.unread + ") " : "") + "WhatsApp test"; }
+
 async function loadLeads() {
   try { DB = { clients: [], leads: (await api("/leads")).leads }; } catch (e) { toast(e.message, true); }
 }

@@ -90,21 +90,23 @@ function adoptServer(c, id, v, data) {
 
 /* ask what other people changed, every few seconds */
 async function poll() {
-  if (document.hidden || flushing || saveTimer || !DB) return;
+  if ((document.hidden && !alertsAllowed()) || flushing || saveTimer || !DB) return;
   try {
     const r = await api("/changes?since=" + Math.max(0, CURSOR - 40));
-    let changed = false;
+    let changed = false; const adLeads = [];
     for (const ch of r.changes) {
       const key = ch.c + ":" + ch.id, sh = SHADOW.get(key);
       if (sh && sh.v >= ch.v) continue; // already have it (our own save)
       const local = (ch.c === "settings" ? [settingsDoc()] : DB[ch.c] || []).find((x) => x.id === ch.id);
       if (local && sh && JSON.stringify(local) !== sh.j) continue; // we have an unsaved edit of our own; saving will sort it out
+      if (ch.c === "leads" && !sh && !ch.deleted && ch.data.source === "Instagram ad") adLeads.push(ch.data);
       if (ch.deleted) { replaceLocal(ch.c, ch.id, null); SHADOW.delete(key); } else { replaceLocal(ch.c, ch.id, ch.data); shadowSet(ch.c, ch.id, ch.v, ch.data); }
       changed = true;
     }
     if (r.cursor > CURSOR) CURSOR = r.cursor;
     if (r.counters) Object.assign(DB.counters, r.counters);
     setSaveNote("Live · shared with the clinic");
+    if (adLeads.length) newLeadAlert(adLeads);
     if (changed) {
       DBV++; IX = null;
       const typing = document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) && document.activeElement.closest("#app") && !document.activeElement.dataset.ui;
@@ -140,7 +142,7 @@ function importScreen() {
       await send("settings", [{ id: "main", clinic: d.clinic || {}, tags: d.tags || [], sources: d.sources || [], pulledAt: d.pulledAt || new Date().toISOString() }]);
       for (const c of COLLS) await send(c, (d[c] || []).filter((r) => r && r.id));
       await api("/import", { finish: true, counters: { client: (d.counters || {}).client || 0, invoice: (d.counters || {}).invoice || 0, purchase: Math.max((d.counters || {}).purchase || 0, (d.purchases || []).length) } });
-      msg.textContent = "Done. Opening the CRM…"; setTimeout(() => location.reload(), 600);
+      msg.textContent = "Done. Opening Kaiceo…"; setTimeout(() => location.reload(), 600);
     } catch (er) { msg.style.color = "var(--red)"; msg.textContent = er.message + " You can choose the file again."; }
   };
 }

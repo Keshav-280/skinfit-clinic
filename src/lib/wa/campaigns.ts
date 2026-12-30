@@ -3,11 +3,14 @@ import { welcomeValues } from "@/src/lib/wa/core";
 import { sendTemplate } from "@/src/lib/wa/send";
 import { campaignResult, claimCampaignSend, optedOut, recordMessage } from "@/src/lib/wa/store";
 
-export async function runCampaign(id: number, opts: { template: string; language: string; withName: boolean }, people: Array<{ phone: string; name: string }>): Promise<void> {
+export async function runCampaign(id: number, opts: { template: string; language: string; withName: boolean; blanks?: string[]; headerImage?: string }, people: Array<{ phone: string; name: string }>): Promise<void> {
   let failures = 0;
   for (const p of people) {
     if ((await optedOut(p.phone)) || !(await claimCampaignSend(id, p.phone))) continue;
-    const res = await sendTemplate("91" + p.phone, opts.template, opts.language, opts.withName ? [welcomeValues(p.name, "")[0]] : []);
+    const first = welcomeValues(p.name, "")[0];
+    // "{name}" in a blank stands for the person's first name
+    const values = opts.blanks ? opts.blanks.map((b) => b.replaceAll("{name}", first)) : opts.withName ? [first] : [];
+    const res = await sendTemplate("91" + p.phone, opts.template, opts.language, values, opts.headerImage);
     await campaignResult(id, p.phone, res.ok ? res.messageId : null);
     if (res.ok) {
       failures = 0;

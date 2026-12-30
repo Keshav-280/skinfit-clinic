@@ -1811,6 +1811,26 @@
       ]
     },
     {
+      "id": "KAICEO-WHATSAPP",
+      "title": "Kaiceo holds the WhatsApp inbox; sheet and WhatsApp leads join its Leads page with a To call column; a number already known is not added twice",
+      "source": "Founder, 30 December 2026",
+      "checks": [
+        { "type": "present", "file": "src/lib/crm/waLeads.ts", "pattern": "NOT IN \\(SELECT phone FROM known\\)" },
+        { "type": "present", "file": "crm/js/30-leads.js", "pattern": "To call" },
+        { "type": "present", "file": "crm/js/90-main.js", "pattern": "Kaiceo" }
+      ]
+    },
+    {
+      "id": "KAICEO-REMINDERS-CAMPAIGNS",
+      "title": "Appointment reminders (a day and 30 minutes before) are off until staff switch them on and are never sent twice; campaigns need a confirm and skip people who stopped",
+      "source": "Founder, 30 December 2026",
+      "checks": [
+        { "type": "test", "file": "src/lib/crm/reminderRules.test.ts" },
+        { "type": "present", "file": "src/lib/crm/reminders.ts", "pattern": "ON CONFLICT DO NOTHING RETURNING kind" },
+        { "type": "present", "file": "src/lib/crm/audience.ts", "pattern": "wa_optout" }
+      ]
+    },
+    {
       "id": "WA-LEAD-ALERT",
       "title": "A new ad lead from the sheet raises an alert and a count on the Leads button while the inbox page is open",
       "source": "Founder, 30 December 2026",
@@ -1821,7 +1841,7 @@
     },
     {
       "id": "WA-TEST-PAGE",
-      "title": "The WhatsApp bot, inbox, sheet sync and enquiry form are tried on a separate staff page with their own tables; they do not read or change CRM records",
+      "title": "The WhatsApp bot and its inbox code keep their own tables; only src/lib/crm links them to Kaiceo records (founder, 30 December 2026)",
       "source": "Founder, 18 December 2026: don't merge with the CRM for now, test on a separate subpage first",
       "checks": [
         {

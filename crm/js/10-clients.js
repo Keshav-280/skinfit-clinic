@@ -133,7 +133,7 @@ function pageClient(id) {
   <div class="prof-head">
     <span class="avatar big">${c.photo ? `<img src="${c.photo}" alt="">` : esc(initials(clientName(c)))}</span>
     <div style="flex:1;min-width:220px"><h1>${esc(clientName(c))}</h1>${c.clientType || teamNames(c).length ? `<div style="margin:4px 0">${typeTag(c)} ${teamTags(c)}</div>` : ""}<div class="sub">${esc(c.no)}${c.gender ? " · " + esc(c.gender) : ""}${age ? " · " + age + " years" : ""} · <a href="tel:${esc(c.phone)}">${esc(c.phone)}</a>${c.email ? " · " + esc(c.email) : ""}</div><div style="margin-top:6px">${(c.tags || []).map((t) => `<span class="tag info">${esc(t)}</span> `).join("")}</div></div>
-    <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn primary" data-act="bookfor" data-id="c:${c.id}">Book appointment</button><button class="btn" data-act="newinvoice" data-id="${c.id}">New invoice</button><button class="btn" data-act="editclient" data-id="${c.id}">Edit details</button></div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn primary" data-act="bookfor" data-id="c:${c.id}">Book appointment</button><button class="btn" data-act="newinvoice" data-id="${c.id}">New invoice</button><button class="btn" data-act="openwa" data-id="${esc(c.phone)}">WhatsApp chat</button><button class="btn" data-act="editclient" data-id="${c.id}">Edit details</button></div>
   </div>
   <div class="profile"><div>
     <div class="card"><h3>Details</h3><dl class="kv">

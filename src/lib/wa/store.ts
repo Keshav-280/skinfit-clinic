@@ -152,7 +152,11 @@ export async function botSettings(): Promise<BotSettings> {
   const [file] = await rows(sql`SELECT name FROM wa_files WHERE key = 'brochure'`);
   return { enabled: map.get("bot_enabled") === "1", knowledge: map.get("knowledge") ?? "", followups: map.get("followups") === "1", photos: map.get("photos") === "1", brochure: file ? String(file.name) : "" };
 }
-export async function saveSetting(key: "bot_enabled" | "knowledge" | "sheet_seeded" | "followups" | "photos", value: string): Promise<void> {
+export async function readSetting(key: "reminders"): Promise<string> {
+  const [r] = await rows(sql`SELECT value FROM wa_settings WHERE key = ${key}`);
+  return r ? String(r.value) : "";
+}
+export async function saveSetting(key: "bot_enabled" | "knowledge" | "sheet_seeded" | "followups" | "photos" | "reminders", value: string): Promise<void> {
   await rows(sql`INSERT INTO wa_settings (key, value) VALUES (${key}, ${value}) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`);
 }
 
@@ -284,10 +288,10 @@ export async function importMessages(list: ImportMessage[]): Promise<number> {
 }
 
 /** A new person who messages the number appears in the test list. */
-export async function ensureLead(m: WaIncoming): Promise<void> {
+export async function ensureLead(m: WaIncoming): Promise<boolean> {
   const ten = m.phone.slice(-10);
-  if (ten.length !== 10) return;
-  await addLead({ phone: ten, name: m.name || "WhatsApp " + ten.slice(-4), interest: "", source: "WhatsApp", notes: "", createdAt: m.at });
+  if (ten.length !== 10) return false;
+  return addLead({ phone: ten, name: m.name || "WhatsApp " + ten.slice(-4), interest: "", source: "WhatsApp", notes: "", createdAt: m.at });
 }
 
 /* people who asked us to stop, kept by their 10-digit number */

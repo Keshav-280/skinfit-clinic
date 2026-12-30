@@ -6,7 +6,7 @@ document.addEventListener("change", (e) => { const s = e.target.closest("[data-s
 function recomputeLeadStage(lead) {
   if (!lead || lead.stage === "came") return;
   const live = DB.appointments.some((a) => a.leadId === lead.id && a.status !== "cancelled");
-  lead.stage = live ? "booked" : "contacted";
+  lead.stage = live ? "booked" : lead.stage === "tocall" ? "tocall" : "contacted";
 }
 /* changing the status. Checking in a lead turns them into a client (they have now visited). */
 function setStatus(id, status, after) {

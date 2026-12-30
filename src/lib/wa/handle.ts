@@ -1,4 +1,5 @@
 import "server-only";
+import { kaiceoAddLeads, kaiceoBotNote } from "@/src/lib/crm/waLeads";
 import { botAnswer } from "@/src/lib/wa/bot";
 import { botMayReply, optCommand, START_REPLY, STOP_REPLY, type ParsedWebhook, type WaIncoming } from "@/src/lib/wa/core";
 import { fetchMedia, sendDocument, sendText } from "@/src/lib/wa/send";
@@ -21,6 +22,7 @@ async function reply(m: WaIncoming): Promise<void> {
     await recordMessage({ phone: m.phone, waId: sent.messageId, dir: "out", sender: "bot", text });
   }
   await noteFromBot(m.phone, answer);
+  await kaiceoBotNote(m.phone, answer);
   if (answer.sendBrochure && settings.brochure) await brochure(m.phone, settings.brochure);
   if (answer.handoff) await flagNeedsStaff(m.phone);
 }
@@ -61,7 +63,7 @@ export async function handleWebhook(parsed: ParsedWebhook): Promise<void> {
   for (const m of parsed.messages) {
     const fresh = await recordMessage({ phone: m.phone, name: m.name, waId: m.waId, dir: m.dir, sender: m.dir === "in" ? "customer" : "phone", text: m.text, at: m.at, mediaId: m.mediaId, mediaType: m.mediaType });
     if (!fresh || m.dir !== "in") continue;
-    await ensureLead(m);
+    if (await ensureLead(m)) await kaiceoAddLeads();
     if (await optOutOrIn(m)) continue;
     await reply(m);
   }
