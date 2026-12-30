@@ -104,24 +104,55 @@ document.addEventListener("change", async (e) => {
 
 /* ---------- campaigns ---------- */
 const WX_GROUPS = [["tocall", "Leads to call"], ["contacted", "Contacted leads"], ["booked", "Booked leads"], ["clients", "Clients"]];
+const wxBold = (t) => esc(t).replace(/\*([^*\n]+)\*/g, "<b>$1</b>");
+function wxCampaignCard(c) {
+  const media = !c.picture ? "" : c.video ? `<video controls preload="none" src="${esc(c.picture)}" style="width:100%;border-radius:12px"></video>` : `<img loading="lazy" src="${esc(c.picture)}" alt="Campaign picture" style="width:100%;border-radius:12px">`;
+  const stats = [["People", c.total], c.old ? null : ["Sent", c.sent], ["Delivered", c.delivered], ["Read", c.read], c.old || !c.failed ? null : ["Failed", c.failed], c.old ? ["Cost", inr0(c.cost)] : null, c.old ? ["Leads", c.leads] : null].filter(Boolean);
+  return `<div class="card">${media}<p style="margin:8px 0 2px"><b class="ink">${esc(c.name)}</b></p><p class="sub">${fmtDT(c.at)}${c.old ? ' <span class="tag info">Grexa</span>' : ""}</p>
+    <div style="white-space:pre-wrap;max-height:180px;overflow:auto;margin:8px 0">${wxBold(c.body || c.template)}</div>
+    <p class="wa-switches">${stats.map(([k, v]) => `<span class="tag">${k}: ${esc(v)}</span>`).join("")}</p></div>`;
+}
 function wxCampaigns() {
-  const rows = WX.camps.map((c) => `<tr><td><b class="ink">${esc(c.name)}</b></td><td>${c.total}</td><td>${c.sent}</td><td>${c.delivered}</td><td>${c.read}</td><td>${c.failed}</td><td class="nowrap">${fmtDT(c.at)}</td></tr>`).join("");
+  const cards = WX.camps.map(wxCampaignCard).join("");
+  const bring = WX.camps.some((c) => c.old) ? "" : `<div class="card"><h3>Past campaigns from Grexa</h3><p class="sub">Choose the Grexa file saved on 25 December (grexa-export-25dec.json). Only the campaigns are read: their messages, pictures and results.</p><p class="wa-switches"><button type="button" class="btn small" data-act="campimport">Add past campaigns</button><input type="file" id="camp-file" accept="application/json,.json" hidden><span class="sub">${esc(WX.importing || "")}</span></p></div>`;
   return `<div class="card"><h3>New campaign</h3><p class="sub">Sends an approved message. Meta charges for each one. People who asked to stop are left out, nobody gets two campaigns in a week, and one send reaches 200 people at most. Write {name} in a blank for each person's first name.</p>
-    <form data-wxform="campaign">${wxField("wx-name", "Campaign name", "", 'required maxlength="80"')}${msgPicker("camp", {})}
+    <form data-wxform="campaign">${msgPicker("camp", {})}
     <p class="wa-switches">${WX_GROUPS.map(([k, l]) => `<label><input type="checkbox" data-wx id="wx-g-${k}" ${WX.form["wx-g-" + k] ? "checked" : ""}> ${l}</label>`).join("")}</p>
     <div class="actions"><button class="btn primary">Check audience and send</button></div></form></div>
-    <div class="card" style="overflow:auto">${rows ? `<table class="t plain"><thead><tr><th>Campaign</th><th>People</th><th>Sent</th><th>Delivered</th><th>Read</th><th>Failed</th><th>When</th></tr></thead><tbody>${rows}</tbody></table>` : '<div class="empty">No campaigns yet</div>'}</div>`;
+    ${bring}<h3 style="margin:18px 0 8px">Previous campaigns</h3>${cards ? `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px;align-items:start">${cards}</div>` : '<div class="card"><div class="empty">No campaigns yet</div></div>'}`;
 }
 async function wxSendCampaign() {
   const m = msgRead("camp"); if (!m) return;
-  const name = ($("#wx-name").value || "").trim();
-  const body = { name, template: m.template, language: m.language, blanks: m.values, headerImage: m.image, groups: WX_GROUPS.map(([k]) => k).filter((k) => $("#wx-g-" + k).checked) };
+  const body = { template: m.template, language: m.language, blanks: m.values, headerImage: m.image, groups: WX_GROUPS.map(([k]) => k).filter((k) => $("#wx-g-" + k).checked) };
   const { count } = await waApi("/campaigns", { ...body, action: "count" });
   if (!count) return toast("Nobody to send to", true);
   confirmBox(`Send this message to ${count} people? Meta charges for each one.`, async () => {
     try { await waApi("/campaigns", { ...body, action: "send" }); toast("Sending"); WX.form = {}; WX.camps = null; WA.sig = ""; waDraw(); } catch (er) { toast(er.message, true); }
   }, "Send");
 }
+
+/* ---------- bringing Grexa's campaigns across ---------- */
+ACT.campimport = () => $("#camp-file").click();
+document.addEventListener("change", async (e) => {
+  if (e.target.id !== "camp-file" || !e.target.files[0]) return;
+  const say = (t) => { WX.importing = t; WA.sig = ""; waDraw(); };
+  try {
+    const data = JSON.parse(await e.target.files[0].text());
+    const found = (data.lists || {})["promotional-campaigns"];
+    const list = Array.isArray(found) ? found : (found && found.data) || [];
+    if (!list.length) throw new Error("No campaigns in this file. Choose grexa-export-25dec.json.");
+    // only what is shown on this page: no customer lists leave the computer
+    const campaigns = list.map((c) => ({ oldId: c._id, name: c.name, text: ((c.messages || [])[0] || {}).sampleMsg?.text || c.desc || "", picture: c.img || "", sentAt: c.executedAt || c.cOn, total: c.targetReach || c.estCustomers || 0, delivered: c.delivered || 0, read: c.read || 0, cost: c.cost || 0, leads: c.leads || 0 }));
+    let added = 0, noPicture = 0;
+    for (let i = 0; i < campaigns.length; i += 5) {
+      say(`Adding ${Math.min(i + 5, campaigns.length)} of ${campaigns.length}`);
+      const r = await waApi("/campaigns/import", { campaigns: campaigns.slice(i, i + 5) });
+      added += r.added; noPicture += r.noPicture;
+    }
+    toast(`${added} campaigns added${noPicture ? ", " + noPicture + " without their picture" : ""}`);
+    WX.importing = ""; WX.camps = null; WA.sig = ""; waDraw();
+  } catch (er) { say(""); toast(er.message, true); }
+});
 
 /* ---------- writing a new message for Meta to approve ---------- */
 function wxNewMessage() {

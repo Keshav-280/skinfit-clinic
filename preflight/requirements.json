@@ -1861,6 +1861,26 @@
       ]
     },
     {
+      "id": "AI-GRADE-TRIAL",
+      "title": "AI grading is a staff-only trial on /ai-grades for the grading photo set and app scans: grading starts only when pressed or switched on, staff confirm or correct each grade, and it never changes a scan, review or score",
+      "source": "Founder, 30 December 2026",
+      "checks": [
+        { "type": "test", "file": "src/lib/aiGrade/rules.test.ts" },
+        { "type": "present", "file": "app/api/ai-grades/route.ts", "pattern": "crmGuard\\(request, \\{ write: true \\}\\)" },
+        { "type": "absent", "paths": ["src/lib/aiGrade"], "pattern": "UPDATE scans|UPDATE scan_reviews|INSERT INTO scans|INSERT INTO scan_reviews" }
+      ]
+    },
+    {
+      "id": "KAICEO-CAMPAIGN-HISTORY",
+      "title": "Previous campaigns show their picture, message and results, including those brought from Grexa; only Grexa's file servers are fetched; no name or language box",
+      "source": "Founder, 30 December 2026",
+      "checks": [
+        { "type": "test", "file": "src/lib/wa/oldCampaigns.test.ts" },
+        { "type": "present", "file": "crm/js/81-inbox.js", "pattern": "Previous campaigns" },
+        { "type": "absent", "paths": ["crm/js/81-inbox.js"], "pattern": "wx-name|wx-lang" }
+      ]
+    },
+    {
       "id": "WA-LEAD-ALERT",
       "title": "A new ad lead from the sheet raises an alert and a count on the Leads button while the inbox page is open",
       "source": "Founder, 30 December 2026",

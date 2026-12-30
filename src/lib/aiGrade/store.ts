@@ -1,0 +1,236 @@
+import "server-only";
+import { sql } from "drizzle-orm";
+import { db } from "@/src/db";
+import { AI_RULES, agreement, readAnswer } from "@/src/lib/aiGrade/rules";
+import { image as gradingImage, saveMarks, state as gradingState } from "@/src/lib/grading/store";
+import { cleanMarks, graderName, type Marks } from "@/src/lib/grading/rules";
+import { getStorage } from "@/src/lib/infra";
+import { storageRelativePathFromRef } from "@/src/lib/publicFileUrl";
+import { ensureScanReviewSchema } from "@/src/lib/scanReview/hold";
+import { bufferToPreviewJpegBuffer } from "@/src/lib/scanImagePreview";
+
+/**
+ * Trial of A to D grading by a vision AI, on app scans and on the photo set collected for grading.
+ * Nothing here is shown to patients or changes a scan, a review or a score. Keys: "r:" and "s:" are
+ * scans, "g:" is a photo of the grading set.
+ */
+type Row = Record<string, unknown>;
+const STATEMENTS = [
+  `CREATE TABLE IF NOT EXISTS ai_grades (key text PRIMARY KEY, name text NOT NULL, captured_at timestamptz NOT NULL, status text NOT NULL,
+    marks jsonb, note text NOT NULL DEFAULT '', model text NOT NULL DEFAULT '', error text NOT NULL DEFAULT '', tokens integer NOT NULL DEFAULT 0,
+    staff jsonb, staff_by text NOT NULL DEFAULT '', updated_at timestamptz NOT NULL DEFAULT now())`,
+  `CREATE TABLE IF NOT EXISTS ai_grade_settings (key text PRIMARY KEY, value text NOT NULL)`,
+];
+let ready: Promise<void> | null = null;
+function ensure(): Promise<void> {
+  return (ready ??= (async () => {
+    await ensureScanReviewSchema(db);
+    for (const s of STATEMENTS) await db.execute(sql.raw(s));
+  })().catch((e) => {
+    ready = null;
+    throw e;
+  }));
+}
+async function rows(query: ReturnType<typeof sql>): Promise<Row[]> {
+  await ensure();
+  return ((await db.execute(query)).rows ?? []) as Row[];
+}
+
+/* every scan, whether it is still waiting for review or already published */
+const SCANS = sql`(
+  SELECT 'r:' || r.id AS key, r.user_id, r.captured_at AS at, r.package -> 'scanValues' -> 'faceCaptureImages' AS captures, r.package -> 'scanValues' ->> 'imageUrl' AS image
+  FROM scan_reviews r WHERE r.package IS NOT NULL
+  UNION ALL
+  SELECT 's:' || s.id, s.user_id, s.created_at, s.face_capture_images, s.image_url
+  FROM scans s WHERE NOT EXISTS (SELECT 1 FROM scan_reviews r WHERE r.scan_id = s.id)
+) x`;
+
+async function scan(key: string): Promise<Row | undefined> {
+  const [r] = await rows(sql`SELECT x.key, x.at, x.captures, x.image, u.name FROM ${SCANS} JOIN users u ON u.id = x.user_id WHERE x.key = ${key}`);
+  return r;
+}
+
+const refsOf = (r: Row): string[] => {
+  const captures = Array.isArray(r.captures) ? (r.captures as Array<{ imageUrl?: string; dataUri?: string }>) : [];
+  const refs = captures.map((c) => c.imageUrl || c.dataUri || "").filter(Boolean);
+  return (refs.length ? refs : [String(r.image ?? "")].filter(Boolean)).slice(0, 3);
+};
+
+async function bytes(ref: string, maxEdge: number): Promise<Buffer | null> {
+  try {
+    const inline = /^data:image\/[a-z+]+;base64,(.+)$/i.exec(ref);
+    const path = inline ? null : storageRelativePathFromRef(ref);
+    if (!inline && !path) return null;
+    const raw = inline ? Buffer.from(inline[1], "base64") : await getStorage().read(path as string);
+    return await bufferToPreviewJpegBuffer(raw, { maxEdge, quality: 84 });
+  } catch {
+    return null;
+  }
+}
+
+export async function scanPhoto(key: string): Promise<Buffer | null> {
+  if (key.startsWith("g:")) return gradingImage(key.slice(2), false);
+  const r = await scan(key);
+  const ref = r ? refsOf(r)[0] : undefined;
+  return ref ? bytes(ref, 1000) : null;
+}
+
+/* what to grade for one key: its photos, a name to show and when it was taken */
+async function subject(key: string): Promise<{ name: string; at: string; photos: () => Promise<Buffer[]> } | null> {
+  if (key.startsWith("g:")) {
+    const data = await gradingImage(key.slice(2), false);
+    return data ? { name: "Photo " + key.slice(2, 8), at: new Date().toISOString(), photos: async () => [data] } : null;
+  }
+  const r = await scan(key);
+  if (!r) return null;
+  return {
+    name: String(r.name ?? ""),
+    at: new Date(String(r.at)).toISOString(),
+    photos: async () => (await Promise.all(refsOf(r).map((ref) => bytes(ref, 1600)))).filter((p): p is Buffer => p !== null),
+  };
+}
+
+const picture = (data: Buffer, detail: "low" | "high") => ({ type: "image_url", image_url: { url: "data:image/jpeg;base64," + data.toString("base64"), detail } });
+
+async function askModel(photos: Buffer[]) {
+  const key = process.env.OPENAI_API_KEY?.trim();
+  if (!key) throw new Error("The OpenAI key is not set on the server.");
+  const model = process.env.OPENAI_REVIEW_MODEL?.trim() || "gpt-5.4";
+  const content: unknown[] = [{ type: "text", text: "Grading charts and examples first, then the photos to grade." }];
+  for (const chart of (await gradingState("visionai")).charts) {
+    const data = await gradingImage(chart, true);
+    if (data) content.push({ type: "text", text: "Reference: " + chart }, picture(data, "low"));
+  }
+  content.push({ type: "text", text: "THE PHOTOS TO GRADE:" }, ...photos.map((p) => picture(p, "high")));
+  const res = await fetch("https://api.openai.com/v1/chat/completions", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
+    body: JSON.stringify({ model, response_format: { type: "json_object" }, messages: [{ role: "system", content: AI_RULES }, { role: "user", content }] }),
+    signal: AbortSignal.timeout(120_000),
+  });
+  const body = (await res.json().catch(() => ({}))) as { choices?: Array<{ message?: { content?: string } }>; usage?: { total_tokens?: number }; error?: { message?: string } };
+  if (!res.ok) throw new Error(body.error?.message || "OpenAI answered " + res.status);
+  const answer = readAnswer(JSON.parse(body.choices?.[0]?.message?.content ?? "{}"));
+  if (!answer) throw new Error("The answer had no grades.");
+  return { ...answer, model, tokens: body.usage?.total_tokens ?? 0 };
+}
+
+/** Grades one scan or photo. It is claimed first, so two servers never pay for the same one. */
+export async function gradeScan(key: string): Promise<boolean> {
+  const item = await subject(key);
+  if (!item) return false;
+  const claim = await rows(sql`INSERT INTO ai_grades (key, name, captured_at, status) VALUES (${key}, ${item.name}, ${item.at}::timestamptz, 'working')
+    ON CONFLICT (key) DO UPDATE SET status = 'working', error = '', updated_at = now()
+    WHERE ai_grades.status = 'failed' OR (ai_grades.status = 'working' AND ai_grades.updated_at < now() - interval '10 minutes')
+    RETURNING key`);
+  if (!claim.length) return false;
+  try {
+    const photos = await item.photos();
+    if (!photos.length) throw new Error("The photos could not be read.");
+    const a = await askModel(photos);
+    await rows(sql`UPDATE ai_grades SET status = 'done', marks = ${JSON.stringify(a.marks)}::jsonb, note = ${a.note}, model = ${a.model}, tokens = ${a.tokens}, updated_at = now() WHERE key = ${key}`);
+    return true;
+  } catch (e) {
+    const message = e instanceof Error ? e.message : String(e);
+    console.error("[ai grade]", message);
+    await rows(sql`UPDATE ai_grades SET status = 'failed', error = ${message.slice(0, 200)}, updated_at = now() WHERE key = ${key}`);
+    return false;
+  }
+}
+
+async function setting(key: "auto_since" | "set_on"): Promise<string> {
+  const [r] = await rows(sql`SELECT value FROM ai_grade_settings WHERE key = ${key}`);
+  return r ? String(r.value) : "";
+}
+async function setSetting(key: "auto_since" | "set_on", value: string): Promise<void> {
+  await rows(sql`INSERT INTO ai_grade_settings (key, value) VALUES (${key}, ${value}) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`);
+}
+
+/** "Grade new scans": only scans taken after it was switched on, never the old ones by surprise. */
+export const setAuto = (on: boolean) => setSetting("auto_since", on ? new Date().toISOString() : "");
+
+/** Grade the whole photo set, a few at a time, until none is left. Failed ones are tried again when pressed again. */
+export async function setPhotoSet(on: boolean): Promise<void> {
+  await gradingState("visionai"); // makes sure the grading tables exist
+  if (on) await rows(sql`DELETE FROM ai_grades WHERE status = 'failed' AND key LIKE 'g:%'`);
+  await setSetting("set_on", on ? "1" : "");
+}
+
+const BATCH = 9, AT_ONCE = 3;
+let sweeping = false;
+/** Run every minute by the web server. */
+export async function sweep(): Promise<number> {
+  if (sweeping) return 0;
+  sweeping = true;
+  try {
+    let done = 0;
+    const since = await setting("auto_since");
+    if (since) {
+      const due = await rows(sql`SELECT x.key FROM ${SCANS} WHERE x.at > ${since}::timestamptz AND NOT EXISTS (SELECT 1 FROM ai_grades g WHERE g.key = x.key) ORDER BY x.at LIMIT 3`);
+      for (const d of due) if (await gradeScan(String(d.key))) done++;
+    }
+    if (await setting("set_on")) {
+      await gradingState("visionai");
+      const due = await rows(sql`SELECT 'g:' || p.id AS key FROM grade_photos p WHERE NOT EXISTS (SELECT 1 FROM ai_grades g WHERE g.key = 'g:' || p.id) ORDER BY p.id LIMIT ${BATCH}`);
+      let good = 0;
+      for (let i = 0; i < due.length; i += AT_ONCE) {
+        const results = await Promise.all(due.slice(i, i + AT_ONCE).map((d) => gradeScan(String(d.key))));
+        good += results.filter(Boolean).length;
+        // nothing works (no key, no credit): stop before every photo is marked failed
+        if (!results.some(Boolean)) break;
+      }
+      done += good;
+      if (!due.length || !good) await setSetting("set_on", "");
+    }
+    return done;
+  } finally {
+    sweeping = false;
+  }
+}
+
+/** The newest scans without a grade, or whose grading failed. */
+export async function ungraded(limit: number): Promise<string[]> {
+  const found = await rows(sql`SELECT x.key FROM ${SCANS} WHERE NOT EXISTS (SELECT 1 FROM ai_grades g WHERE g.key = x.key AND g.status <> 'failed') ORDER BY x.at DESC LIMIT ${limit}`);
+  return found.map((r) => String(r.key));
+}
+
+const PAGE = 20;
+/** One screen of one list: the photo set or the scans, still to review or already reviewed. */
+export async function overview(view: "set" | "scans", reviewed: boolean) {
+  const charts = (await gradingState("visionai")).charts.length;
+  const mine = view === "set" ? sql`key LIKE 'g:%'` : sql`key NOT LIKE 'g:%'`;
+  const which = reviewed ? sql`staff IS NOT NULL` : sql`staff IS NULL`;
+  const [list, all, totals, since, setOn] = await Promise.all([
+    rows(sql`SELECT key, name, captured_at, status, marks, note, error, staff, staff_by FROM ai_grades WHERE ${mine} AND ${which}
+      ORDER BY (status = 'done') DESC, updated_at DESC, key LIMIT ${PAGE}`),
+    rows(sql`SELECT status, marks, staff, tokens FROM ai_grades WHERE ${mine}`),
+    rows(sql`SELECT count(*)::int AS n FROM grade_photos`),
+    setting("auto_since"),
+    setting("set_on"),
+  ]);
+  const done = all.filter((r) => r.status === "done");
+  return {
+    view,
+    auto: since !== "",
+    setOn: setOn !== "",
+    charts,
+    photos: Number(totals[0]?.n ?? 0),
+    graded: done.length,
+    failed: all.filter((r) => r.status === "failed").length,
+    reviewed: done.filter((r) => r.staff).length,
+    tokens: all.reduce((n, r) => n + Number(r.tokens ?? 0), 0),
+    agreement: agreement(done.filter((r) => r.staff).map((r) => ({ marks: cleanMarks(r.marks), staff: cleanMarks(r.staff) }))),
+    items: list.map((r) => ({
+      key: String(r.key), name: String(r.name), at: new Date(String(r.captured_at)).toISOString(), status: String(r.status),
+      marks: cleanMarks(r.marks), staff: cleanMarks(r.staff), staffBy: String(r.staff_by), note: String(r.note), error: String(r.error),
+    })),
+  };
+}
+
+export async function saveStaff(key: string, marks: Marks, by: string): Promise<boolean> {
+  const saved = (await rows(sql`UPDATE ai_grades SET staff = ${JSON.stringify(marks)}::jsonb, staff_by = ${by} WHERE key = ${key} RETURNING key`)).length > 0;
+  // also into the grading download, under its own name: a grade given after seeing the AI's is not the same as
+  // one given without it, and must not overwrite what was entered on the grading page
+  if (saved && key.startsWith("g:")) await saveMarks(graderName((by || "staff") + " ai review"), key.slice(2), marks);
+  return saved;
+}

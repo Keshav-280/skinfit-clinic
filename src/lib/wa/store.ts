@@ -45,6 +45,17 @@ const STATEMENTS = [
   `CREATE TABLE IF NOT EXISTS wa_files (key text PRIMARY KEY, name text NOT NULL, data bytea NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS wa_campaigns (id bigserial PRIMARY KEY, name text NOT NULL, template text NOT NULL, total integer NOT NULL, sent integer NOT NULL DEFAULT 0, failed integer NOT NULL DEFAULT 0, created_at timestamptz NOT NULL DEFAULT now())`,
   `CREATE TABLE IF NOT EXISTS wa_campaign_sends (campaign_id bigint NOT NULL, phone text NOT NULL, wa_id text, created_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY (campaign_id, phone))`,
+  // what each campaign said and showed; the ones brought from Grexa also carry their own results
+  `ALTER TABLE wa_campaigns ADD COLUMN IF NOT EXISTS body text NOT NULL DEFAULT ''`,
+  `ALTER TABLE wa_campaigns ADD COLUMN IF NOT EXISTS picture_link text NOT NULL DEFAULT ''`,
+  `ALTER TABLE wa_campaigns ADD COLUMN IF NOT EXISTS picture bytea`,
+  `ALTER TABLE wa_campaigns ADD COLUMN IF NOT EXISTS picture_type text NOT NULL DEFAULT ''`,
+  `ALTER TABLE wa_campaigns ADD COLUMN IF NOT EXISTS old_id text`,
+  `ALTER TABLE wa_campaigns ADD COLUMN IF NOT EXISTS old_delivered integer NOT NULL DEFAULT 0`,
+  `ALTER TABLE wa_campaigns ADD COLUMN IF NOT EXISTS old_read integer NOT NULL DEFAULT 0`,
+  `ALTER TABLE wa_campaigns ADD COLUMN IF NOT EXISTS cost numeric NOT NULL DEFAULT 0`,
+  `ALTER TABLE wa_campaigns ADD COLUMN IF NOT EXISTS leads integer NOT NULL DEFAULT 0`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS wa_campaigns_old_uidx ON wa_campaigns (old_id)`,
   `CREATE TABLE IF NOT EXISTS wa_optout (phone text PRIMARY KEY, created_at timestamptz NOT NULL DEFAULT now())`,
 ];
 
@@ -239,9 +250,25 @@ export async function campaignAudience(stages: string[], limit: number): Promise
     ORDER BY l.created_at DESC LIMIT ${limit}`);
   return data.map((r) => ({ phone: String(r.phone), name: String(r.name) }));
 }
-export async function createCampaign(name: string, template: string, total: number): Promise<number> {
-  const [r] = await rows(sql`INSERT INTO wa_campaigns (name, template, total) VALUES (${name}, ${template}, ${total}) RETURNING id`);
+export async function createCampaign(name: string, template: string, total: number, body = "", pictureLink = ""): Promise<number> {
+  const [r] = await rows(sql`INSERT INTO wa_campaigns (name, template, total, body, picture_link) VALUES (${name}, ${template}, ${total}, ${body}, ${pictureLink}) RETURNING id`);
   return Number(r.id);
+}
+
+export type OldCampaign = { oldId: string; name: string; body: string; sentAt: string; total: number; delivered: number; read: number; cost: number; leads: number };
+/** A campaign sent from the earlier service, kept for reading. Returns false if it is already here. */
+export async function addOldCampaign(c: OldCampaign, picture: { type: string; data: Buffer } | null): Promise<boolean> {
+  const r = await rows(sql`INSERT INTO wa_campaigns (name, template, total, sent, body, old_id, old_delivered, old_read, cost, leads, picture, picture_type, created_at)
+    VALUES (${c.name}, '', ${c.total}, ${c.delivered}, ${c.body}, ${c.oldId}, ${c.delivered}, ${c.read}, ${c.cost}, ${c.leads}, ${picture?.data ?? null}, ${picture?.type ?? ""}, ${c.sentAt}::timestamptz)
+    ON CONFLICT (old_id) DO NOTHING RETURNING id`);
+  return r.length > 0;
+}
+export async function oldCampaignIds(): Promise<string[]> {
+  return (await rows(sql`SELECT old_id FROM wa_campaigns WHERE old_id IS NOT NULL`)).map((r) => String(r.old_id));
+}
+export async function campaignPicture(id: number): Promise<{ type: string; data: Buffer } | null> {
+  const [r] = await rows(sql`SELECT picture, picture_type FROM wa_campaigns WHERE id = ${id} AND picture IS NOT NULL`);
+  return r ? { type: String(r.picture_type), data: r.picture as Buffer } : null;
 }
 export async function claimCampaignSend(id: number, phone: string): Promise<boolean> {
   return (await rows(sql`INSERT INTO wa_campaign_sends (campaign_id, phone) VALUES (${id}, ${phone}) ON CONFLICT DO NOTHING RETURNING phone`)).length > 0;
@@ -253,10 +280,21 @@ export async function campaignResult(id: number, phone: string, waId: string | n
   } else await rows(sql`UPDATE wa_campaigns SET failed = failed + 1 WHERE id = ${id}`);
 }
 export async function listCampaigns() {
-  const data = await rows(sql`SELECT c.*, (SELECT count(*)::int FROM wa_campaign_sends s JOIN wa_log l ON l.wa_id = s.wa_id WHERE s.campaign_id = c.id AND l.status IN ('delivered','read')) AS delivered,
-    (SELECT count(*)::int FROM wa_campaign_sends s JOIN wa_log l ON l.wa_id = s.wa_id WHERE s.campaign_id = c.id AND l.status = 'read') AS seen
-    FROM wa_campaigns c ORDER BY c.id DESC LIMIT 50`);
-  return data.map((r) => ({ name: String(r.name), template: String(r.template), total: Number(r.total), sent: Number(r.sent), failed: Number(r.failed), delivered: Number(r.delivered), read: Number(r.seen), at: iso(r.created_at) }));
+  // the picture itself is left out: it is fetched one at a time
+  const data = await rows(sql`SELECT c.id, c.name, c.template, c.total, c.sent, c.failed, c.created_at, c.body, c.picture_link, c.picture_type, c.old_id, c.old_delivered, c.old_read, c.cost, c.leads,
+      (SELECT count(*)::int FROM wa_campaign_sends s JOIN wa_log l ON l.wa_id = s.wa_id WHERE s.campaign_id = c.id AND l.status IN ('delivered','read')) AS delivered,
+      (SELECT count(*)::int FROM wa_campaign_sends s JOIN wa_log l ON l.wa_id = s.wa_id WHERE s.campaign_id = c.id AND l.status = 'read') AS seen
+    FROM wa_campaigns c ORDER BY c.created_at DESC, c.id DESC LIMIT 200`);
+  return data.map((r) => {
+    const old = r.old_id !== null && r.old_id !== undefined;
+    const type = String(r.picture_type ?? "");
+    return {
+      id: Number(r.id), name: String(r.name), template: String(r.template), total: Number(r.total), sent: Number(r.sent), failed: Number(r.failed),
+      delivered: Number(old ? r.old_delivered : r.delivered), read: Number(old ? r.old_read : r.seen), at: iso(r.created_at),
+      body: String(r.body ?? ""), old, cost: Number(r.cost ?? 0), leads: Number(r.leads ?? 0),
+      picture: type ? `/api/whatsapp/campaigns/picture?id=${Number(r.id)}` : String(r.picture_link ?? ""), video: type.startsWith("video/"),
+    };
+  });
 }
 
 /* ---------- bringing the old history across ---------- */
