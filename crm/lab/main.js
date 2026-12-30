@@ -18,7 +18,8 @@ async function loadLeads() {
 function render() {
   const main = $("#app"); if (!main) return;
   main.innerHTML = (tab === "leads" ? pageLeads() : tab === "campaigns" ? pageCampaigns() : pageChats());
-  $$("[data-tab]").forEach((b) => { b.classList.toggle("primary", b.dataset.tab === tab); });
+  if (tab === "leads") ldNew = 0;
+  $$("[data-tab]").forEach((b) => { b.classList.toggle("primary", b.dataset.tab === tab); if (b.dataset.tab === "leads") b.textContent = ldButton(); });
   placeSegs(false);
 }
 document.addEventListener("click", async (e) => {

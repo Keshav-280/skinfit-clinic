@@ -29,6 +29,26 @@ ACT.ldchat = (el) => {
   WA.phone = chat.phone; WA.tab = "inbox"; WA.filter = "all"; tab = "chats"; render();
 };
 
+/* ---------- a new ad lead is noticed on any tab while the page is open ---------- */
+let ldSeen = null, ldNew = 0;
+const ldButton = () => (ldNew ? "Leads (" + ldNew + ")" : "Leads");
+async function ldWatch() {
+  try {
+    const { leads } = await api("/leads");
+    const added = ldSeen ? leads.filter((l) => l.source === "Instagram ad" && !ldSeen.has(l.phone)) : [];
+    ldSeen = new Set(leads.map((l) => l.phone));
+    if (!added.length) return;
+    DB.leads = leads;
+    const title = added.length === 1 ? "New lead: " + (added[0].firstName || added[0].phone) : added.length + " new leads";
+    toast(title);
+    if ("Notification" in window && Notification.permission === "granted") new Notification(title, { body: added.length === 1 ? added[0].interest || "From an ad" : "Open Leads to see them", tag: "lead" });
+    if (tab !== "leads") ldNew += added.length;
+    else if (!/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName)) render();
+    const b = $('[data-tab="leads"]'); if (b) b.textContent = ldButton();
+  } catch (e) {}
+}
+setInterval(ldWatch, 30000); setTimeout(ldWatch, 4000);
+
 /* ---------- the Grexa file saved on 25 December ---------- */
 async function importGrexa(file) {
   const data = JSON.parse(await file.text());
