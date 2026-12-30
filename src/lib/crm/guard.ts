@@ -1,3 +1,6 @@
+import { eq } from "drizzle-orm";
+import { db } from "@/src/db";
+import { users } from "@/src/db/schema";
 import "server-only";
 import { NextResponse } from "next/server";
 import { getDoctorPortalStaff } from "@/src/lib/auth/doctor-access";
@@ -17,3 +20,13 @@ export async function crmGuard(
 }
 
 export const noStore = { "Cache-Control": "no-store" } as const;
+
+/** The signed-in person's name, to show who replied in a chat. */
+export async function staffName(userId: string): Promise<string> {
+  try {
+    const row = await db.query.users.findFirst({ where: eq(users.id, userId), columns: { name: true } });
+    return row?.name?.trim().slice(0, 60) ?? "";
+  } catch {
+    return "";
+  }
+}

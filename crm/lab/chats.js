@@ -27,7 +27,7 @@ async function waWatch() {
     WA.unread = chats.filter((c) => c.unread).length;
     waSeenHook(chats);
     const latest = chats.reduce((m, c) => (c.lastInAt > m ? c.lastInAt : m), "");
-    if (waSeen !== null && latest > waSeen && "Notification" in window && Notification.permission === "granted") {
+    if (waSeen !== null && latest > waSeen && !window.waPushOn && "Notification" in window && Notification.permission === "granted") {
       const c = chats.find((x) => x.lastInAt === latest); new Notification("WhatsApp: " + waName(c), { body: c.lastText, tag: "wa" });
     }
     waSeen = latest;
@@ -82,8 +82,8 @@ function waInboxHtml() {
   if (o) {
     const late = !o.lastInAt || Date.now() - new Date(o.lastInAt).getTime() > 86400000;
     right = `<div class="wa-head"><span><b class="ink">${esc(waName(o))}</b><br><small class="muted">${esc(o.phone)}</small></span><button class="btn small" data-act="wachatbot">${o.botOn ? "Stop bot in this chat" : "Let bot reply in this chat"}</button></div>${typeof waContext === "function" ? waContext(o) : ""}
-      <div class="wa-thread">${WA.open.messages.map((m) => waBubble(m.dir, WA_WHO[m.sender] || "", m.text, m.at, m)).join("")}</div>
-      ${late ? '<div class="sub">More than 24 hours since their last message. WhatsApp only allows an approved template now.</div>'
+      <div class="wa-thread">${WA.open.messages.map((m) => waBubble(m.dir, m.by || WA_WHO[m.sender] || "", m.text, m.at, m)).join("")}</div>
+      ${typeof waComposer === "function" ? waComposer(o, late) : late ? '<div class="sub">More than 24 hours since their last message. WhatsApp only allows an approved template now.</div>'
         : `<form class="wa-send" data-waform="send"><input id="wa-text" autocomplete="off" placeholder="Type a reply" value="${esc(WA.draft[o.phone] || "")}"><button class="btn primary">Send</button></form>`}`;
   }
   return `<div class="wa-chips">${chips}<input id="wa-find" placeholder="Search name or number" value="${esc(WA.find)}"></div><div class="wa-grid"><div class="card wa-list">${rows || '<div class="empty">No chats here</div>'}</div><div class="card">${right}</div></div>`;

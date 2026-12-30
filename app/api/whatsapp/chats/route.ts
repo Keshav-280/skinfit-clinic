@@ -1,9 +1,11 @@
 import { NextResponse } from "next/server";
-import { crmGuard, noStore } from "@/src/lib/crm/guard";
+import { crmGuard, noStore, staffName } from "@/src/lib/crm/guard";
+import { checkFill, filled } from "@/src/lib/crm/templateRules";
+import { approvedOptions } from "@/src/lib/wa/options";
 import { getReminderSettings } from "@/src/lib/crm/reminders";
 import { botAnswer } from "@/src/lib/wa/bot";
 import { insideReplyWindow, MAX_TEXT, type ChatTurn } from "@/src/lib/wa/core";
-import { sendText, waConnected } from "@/src/lib/wa/send";
+import { sendTemplate, sendText, waConnected } from "@/src/lib/wa/send";
 import { botSettings, getChat, listChats, listMessages, markRead, recordMessage, saveSetting, setChatBot } from "@/src/lib/wa/store";
 
 export const dynamic = "force-dynamic";
@@ -43,7 +45,20 @@ export async function POST(request: Request) {
       if (!insideReplyWindow(chat.lastInAt)) return bad("More than 24 hours since their last message. WhatsApp only allows an approved template now.");
       const sent = await sendText(phone, text);
       if (!sent.ok) return bad(sent.detail, 502);
-      await recordMessage({ phone, waId: sent.messageId, dir: "out", sender: "staff", text });
+      await recordMessage({ phone, waId: sent.messageId, dir: "out", sender: "staff", text, by: await staffName(g.userId) });
+      return NextResponse.json({ ok: true });
+    }
+    case "template": {
+      // an approved message, which WhatsApp also allows after 24 hours of silence
+      const chat = phone ? await getChat(phone) : null;
+      if (!chat) return bad("No chat.");
+      const option = (await approvedOptions().catch(() => [])).find((o) => o.template === body.template && o.language === body.language);
+      if (!option) return bad("That message is not available. Reload the page and choose again.");
+      const fill = checkFill(option, body.values, body.image);
+      if ("error" in fill) return bad(fill.error);
+      const sent = await sendTemplate(phone, option.template, option.language, fill.values, fill.image);
+      if (!sent.ok) return bad(sent.detail, 502);
+      await recordMessage({ phone, waId: sent.messageId, dir: "out", sender: "staff", text: filled(option, fill.values), by: await staffName(g.userId) });
       return NextResponse.json({ ok: true });
     }
     case "chatBot":

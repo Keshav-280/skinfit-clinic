@@ -17,7 +17,7 @@ export function buildCrmHtml() {
   const js = readdirSync(join(here, "js")).filter((f) => f.endsWith(".js")).sort()
     .flatMap((f) => (f === "80-whatsapp.js" ? [join("lab", "chats.js"), join("js", f)] : [join("js", f)]))
     .map((f) => readFileSync(join(here, f), "utf8")).join("\n").replace(/<\/script/gi, "<\\/script");
-  return `<!DOCTYPE html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Kaiceo</title><style>${css}</style></head><body><div style="padding:40px;font-family:sans-serif">Loading…</div><script>${js}</script></body></html>`;
+  return `<!DOCTYPE html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Kaiceo</title><link rel="manifest" href="/kaiceo.webmanifest"><link rel="apple-touch-icon" href="/branding/skinfit-doctor-logo.png"><style>${css}</style></head><body><div style="padding:40px;font-family:sans-serif">Loading…</div><script>${js}</script></body></html>`;
 }
 
 export function generatedModuleSource() {

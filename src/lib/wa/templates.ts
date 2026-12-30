@@ -33,3 +33,11 @@ export async function listTemplates(): Promise<MetaTemplate[]> {
 export async function submitTemplate(template: Record<string, unknown>): Promise<void> {
   await call(`${BASE}/${account()}/message_templates`, { method: "POST", headers: auth(), body: JSON.stringify(template) });
 }
+
+/** Uploads the sample of a template's picture. WhatsApp returns a handle to put in the template. */
+export async function uploadSample(data: Buffer, type: "image/jpeg" | "image/png"): Promise<string> {
+  const url = `${BASE}/${account()}/message_template_media?file_length=${data.length}&file_type=${encodeURIComponent(type)}`;
+  const body = (await call(url, { method: "POST", headers: { ...auth(), "Content-Type": type }, body: new Uint8Array(data) })) as { h?: string };
+  if (!body.h) throw new Error("WhatsApp did not accept the picture.");
+  return body.h;
+}

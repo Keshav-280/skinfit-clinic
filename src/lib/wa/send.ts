@@ -80,3 +80,24 @@ async function post(to: string, message: Record<string, unknown>): Promise<TextS
     return { ok: false, detail: "Could not reach WhatsApp." };
   }
 }
+
+/** Uploads a file to WhatsApp and sends it. The same file id lets the inbox show it afterwards. */
+export async function sendFile(to: string, kind: "image" | "document" | "video" | "audio", file: Blob, filename: string, caption: string): Promise<{ ok: true; messageId: string; mediaId: string } | { ok: false; detail: string }> {
+  const dh = dualhookKey(), token = dh || metaToken(), id = metaNumberId();
+  if (!token || !id) return { ok: false, detail: "WhatsApp is not connected yet." };
+  const form = new FormData();
+  form.append("messaging_product", "whatsapp");
+  form.append("file", file, filename);
+  let mediaId = "";
+  try {
+    const res = await fetch(`${dh ? DUALHOOK : `https://graph.facebook.com/${version()}`}/${id}/media`, { method: "POST", headers: { Authorization: `Bearer ${token}` }, body: form, signal: AbortSignal.timeout(60_000) });
+    const body = (await res.json().catch(() => ({}))) as { id?: string; error?: { message?: string } };
+    if (!res.ok || !body.id) return { ok: false, detail: body.error?.message || `WhatsApp refused the file (${res.status}).` };
+    mediaId = body.id;
+  } catch {
+    return { ok: false, detail: "Could not reach WhatsApp." };
+  }
+  const content = { id: mediaId, ...(kind === "document" ? { filename } : {}), ...(caption && kind !== "audio" ? { caption } : {}) };
+  const sent = await post(to, { type: kind, [kind]: content });
+  return sent.ok ? { ok: true, messageId: sent.messageId, mediaId } : sent;
+}

@@ -2,6 +2,7 @@ import "server-only";
 import { kaiceoAddLeads } from "@/src/lib/crm/waLeads";
 import LEADS from "@/src/lib/wa/leadReader.generated";
 import { toWelcome } from "@/src/lib/wa/core";
+import { pushStaff } from "@/src/lib/wa/push";
 import { addLead, saveSetting, sheetSeeded } from "@/src/lib/wa/store";
 import { sendWelcome } from "@/src/lib/wa/welcome";
 
@@ -17,6 +18,8 @@ export async function sheetRows(rows: unknown[][]): Promise<{ added: number; alr
   }
   if (firstSync && found.add.length) await saveSetting("sheet_seeded", new Date().toISOString());
   if (added.length) await kaiceoAddLeads();
+  // the first sync brings the whole old list across: nothing new to shout about
+  if (!firstSync && added.length) await pushStaff(added.length === 1 ? "New lead: " + (added[0].name || added[0].phone) : added.length + " new leads", "From an ad. Open Kaiceo to call.", "lead", "/crm#/leads");
   let welcomed = 0;
   for (const x of toWelcome(added, { firstSync })) {
     if (await sendWelcome(x.phone, x.name, x.interest)) welcomed++;

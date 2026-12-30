@@ -28,6 +28,7 @@ const STATEMENTS = [
   )`,
   `ALTER TABLE wa_log ADD COLUMN IF NOT EXISTS media_id text NOT NULL DEFAULT ''`,
   `ALTER TABLE wa_log ADD COLUMN IF NOT EXISTS media_type text NOT NULL DEFAULT ''`,
+  `ALTER TABLE wa_log ADD COLUMN IF NOT EXISTS by_name text NOT NULL DEFAULT ''`,
   `CREATE INDEX IF NOT EXISTS wa_log_phone_idx ON wa_log (phone, id)`,
   `CREATE TABLE IF NOT EXISTS wa_leads (
     phone text PRIMARY KEY,
@@ -69,7 +70,7 @@ async function rows(query: ReturnType<typeof sql>): Promise<Row[]> {
 const iso = (v: unknown) => (v ? new Date(v as string).toISOString() : null);
 
 export type WaChat = { phone: string; name: string; botOn: boolean; needsStaff: boolean; unread: number; lastText: string; lastAt: string | null; lastInAt: string | null; lastHumanAt: string | null };
-export type WaMessage = { id: number; dir: "in" | "out"; sender: string; text: string; status: string; at: string | null; mediaId: string; mediaType: string };
+export type WaMessage = { id: number; dir: "in" | "out"; sender: string; text: string; status: string; at: string | null; mediaId: string; mediaType: string; by: string };
 
 const toChat = (r: Row): WaChat => ({
   phone: String(r.phone), name: String(r.name), botOn: r.bot_on === true, needsStaff: r.needs_staff === true, unread: Number(r.unread),
@@ -87,7 +88,7 @@ export async function getChat(phone: string): Promise<WaChat | null> {
 
 export async function listMessages(phone: string, limit = 100): Promise<WaMessage[]> {
   const data = await rows(sql`SELECT * FROM (SELECT * FROM wa_log WHERE phone = ${phone} ORDER BY created_at DESC, id DESC LIMIT ${limit}) t ORDER BY created_at ASC, id ASC`);
-  return data.map((r) => ({ id: Number(r.id), dir: r.dir === "in" ? "in" : "out", sender: String(r.sender), text: String(r.body), status: String(r.status), at: iso(r.created_at), mediaId: String(r.media_id ?? ""), mediaType: String(r.media_type ?? "") }));
+  return data.map((r) => ({ id: Number(r.id), dir: r.dir === "in" ? "in" : "out", sender: String(r.sender), text: String(r.body), status: String(r.status), at: iso(r.created_at), mediaId: String(r.media_id ?? ""), mediaType: String(r.media_type ?? ""), by: String(r.by_name ?? "") }));
 }
 
 export async function history(phone: string): Promise<ChatTurn[]> {
@@ -98,10 +99,10 @@ export async function history(phone: string): Promise<ChatTurn[]> {
  * Saves one message and updates its chat. Returns false when this message was already saved
  * (providers send the same webhook again if we are slow), so it is never answered twice.
  */
-export async function recordMessage(m: { phone: string; name?: string; waId: string | null; dir: "in" | "out"; sender: "customer" | "bot" | "staff" | "phone"; text: string; at?: string; mediaId?: string; mediaType?: string }): Promise<boolean> {
+export async function recordMessage(m: { phone: string; name?: string; waId: string | null; dir: "in" | "out"; sender: "customer" | "bot" | "staff" | "phone"; text: string; at?: string; mediaId?: string; mediaType?: string; by?: string }): Promise<boolean> {
   const at = m.at ?? new Date().toISOString();
-  const ins = await rows(sql`INSERT INTO wa_log (phone, wa_id, dir, sender, body, created_at, media_id, media_type)
-    VALUES (${m.phone}, ${m.waId}, ${m.dir}, ${m.sender}, ${m.text}, ${at}::timestamptz, ${m.mediaId ?? ""}, ${m.mediaType ?? ""}) ON CONFLICT (wa_id) DO NOTHING RETURNING id`);
+  const ins = await rows(sql`INSERT INTO wa_log (phone, wa_id, dir, sender, body, created_at, media_id, media_type, by_name)
+    VALUES (${m.phone}, ${m.waId}, ${m.dir}, ${m.sender}, ${m.text}, ${at}::timestamptz, ${m.mediaId ?? ""}, ${m.mediaType ?? ""}, ${m.by ?? ""}) ON CONFLICT (wa_id) DO NOTHING RETURNING id`);
   if (!ins.length) return false;
   const incoming = m.dir === "in";
   const human = m.sender === "staff" || m.sender === "phone";
@@ -152,11 +153,11 @@ export async function botSettings(): Promise<BotSettings> {
   const [file] = await rows(sql`SELECT name FROM wa_files WHERE key = 'brochure'`);
   return { enabled: map.get("bot_enabled") === "1", knowledge: map.get("knowledge") ?? "", followups: map.get("followups") === "1", photos: map.get("photos") === "1", brochure: file ? String(file.name) : "" };
 }
-export async function readSetting(key: "reminders"): Promise<string> {
+export async function readSetting(key: "reminders" | "welcome"): Promise<string> {
   const [r] = await rows(sql`SELECT value FROM wa_settings WHERE key = ${key}`);
   return r ? String(r.value) : "";
 }
-export async function saveSetting(key: "bot_enabled" | "knowledge" | "sheet_seeded" | "followups" | "photos" | "reminders", value: string): Promise<void> {
+export async function saveSetting(key: "bot_enabled" | "knowledge" | "sheet_seeded" | "followups" | "photos" | "reminders" | "welcome", value: string): Promise<void> {
   await rows(sql`INSERT INTO wa_settings (key, value) VALUES (${key}, ${value}) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`);
 }
 
@@ -208,6 +209,15 @@ export async function claimFollowUp(phone: string, sent: number): Promise<boolea
 }
 
 /* ---------- brochure ---------- */
+/* pictures staff put on new offer messages; WhatsApp fetches them from us with every send */
+export async function savePicture(template: string, type: string, data: Buffer): Promise<void> {
+  await rows(sql`INSERT INTO wa_files (key, name, data) VALUES (${"picture:" + template}, ${type}, ${data}) ON CONFLICT (key) DO UPDATE SET name = EXCLUDED.name, data = EXCLUDED.data`);
+}
+export async function readPicture(template: string): Promise<{ type: string; data: Buffer } | null> {
+  const [r] = await rows(sql`SELECT name, data FROM wa_files WHERE key = ${"picture:" + template}`);
+  return r ? { type: String(r.name), data: r.data as Buffer } : null;
+}
+
 export async function saveBrochure(name: string, data: Buffer): Promise<void> {
   await rows(sql`INSERT INTO wa_files (key, name, data) VALUES ('brochure', ${name}, ${data}) ON CONFLICT (key) DO UPDATE SET name = EXCLUDED.name, data = EXCLUDED.data`);
 }

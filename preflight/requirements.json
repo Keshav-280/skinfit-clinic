@@ -1841,6 +1841,26 @@
       ]
     },
     {
+      "id": "KAICEO-INBOX-EXTRAS",
+      "title": "Staff can send files and approved messages from a chat and see who replied; campaign and welcome messages are picked by their words; phone alerts go only to browser push services; the welcome message is off until switched on",
+      "source": "Founder, 30 December 2026: build the first four",
+      "checks": [
+        { "type": "test", "file": "src/lib/wa/extras.test.ts" },
+        { "type": "present", "file": "app/api/whatsapp/chats/file/route.ts", "pattern": "crmGuard\\(request, \\{ write: true \\}\\)" },
+        { "type": "present", "file": "app/api/whatsapp/push/route.ts", "pattern": "crmGuard" }
+      ]
+    },
+    {
+      "id": "KAICEO-NEW-TEMPLATES",
+      "title": "Staff can submit appointment messages or offers (with a picture) to WhatsApp for approval; offers say how to stop; the public picture address serves only offer pictures",
+      "source": "Founder, 30 December 2026",
+      "checks": [
+        { "type": "present", "file": "src/lib/crm/templateRules.ts", "pattern": "Reply STOP to stop these messages" },
+        { "type": "present", "file": "app/api/whatsapp/templates/route.ts", "pattern": "crmGuard\\(request, \\{ write: true \\}\\)" },
+        { "type": "present", "file": "app/api/whatsapp/picture/route.ts", "pattern": "kaiceo_\\[a-z0-9\\]" }
+      ]
+    },
+    {
       "id": "WA-LEAD-ALERT",
       "title": "A new ad lead from the sheet raises an alert and a count on the Leads button while the inbox page is open",
       "source": "Founder, 30 December 2026",

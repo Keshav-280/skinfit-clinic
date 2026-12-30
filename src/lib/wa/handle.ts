@@ -1,4 +1,5 @@
 import "server-only";
+import { pushStaff } from "@/src/lib/wa/push";
 import { bookFromChat } from "@/src/lib/crm/botBooking";
 import { getReminderSettings } from "@/src/lib/crm/reminders";
 import { kaiceoAddLeads, kaiceoBotNote } from "@/src/lib/crm/waLeads";
@@ -7,15 +8,24 @@ import { botMayReply, optCommand, START_REPLY, STOP_REPLY, type ParsedWebhook, t
 import { fetchMedia, sendDocument, sendText } from "@/src/lib/wa/send";
 import { addLeadNote, alreadySent, noteFromBot, botRepliesLastHour, botSettings, ensureLead, flagNeedsStaff, getChat, history, optedOut, recordMessage, setOptOut, setStatus } from "@/src/lib/wa/store";
 
+/* staff are alerted when the bot is not going to deal with a message by itself */
+const alertStaff = (m: WaIncoming, why: string) => pushStaff(why, m.name || "A client", "chat-" + m.phone, "/crm#/whatsapp");
+
 async function reply(m: WaIncoming): Promise<void> {
   const [settings, chat, count] = await Promise.all([botSettings(), getChat(m.phone), botRepliesLastHour(m.phone)]);
-  if (!chat || !botMayReply({ botOnEverywhere: settings.enabled, botOnChat: chat.botOn, lastHumanAt: chat.lastHumanAt, botRepliesLastHour: count })) return;
+  if (!chat || !botMayReply({ botOnEverywhere: settings.enabled, botOnChat: chat.botOn, lastHumanAt: chat.lastHumanAt, botRepliesLastHour: count })) {
+    await alertStaff(m, "New WhatsApp message");
+    return;
+  }
   const turns = await history(m.phone);
   // a newer message has arrived meanwhile: that one gets the answer
   if (turns[turns.length - 1]?.text !== m.text) return;
   const calendar = await getReminderSettings();
   const answer = await botAnswer(settings.knowledge, turns, settings.photos ? await photoOf(m) : undefined, calendar.botBooking);
-  if (!answer) return flagNeedsStaff(m.phone);
+  if (!answer) {
+    await alertStaff(m, "WhatsApp: needs you");
+    return flagNeedsStaff(m.phone);
+  }
   // when the person has just said yes to a time, the system's own message replaces the model's wording
   const booked = calendar.botBooking && answer.booking ? await bookFromChat(m.phone, chat.name, answer.booking, answer.concern, calendar.botStaffId) : null;
   if (booked && !booked.ok) answer.handoff = answer.handoff || booked.handoff;
@@ -23,6 +33,7 @@ async function reply(m: WaIncoming): Promise<void> {
     const sent = await sendText(m.phone, text);
     if (!sent.ok) {
       console.error("[wa send]", sent.detail);
+      await alertStaff(m, "WhatsApp: needs you");
       return flagNeedsStaff(m.phone);
     }
     await recordMessage({ phone: m.phone, waId: sent.messageId, dir: "out", sender: "bot", text });
@@ -30,7 +41,10 @@ async function reply(m: WaIncoming): Promise<void> {
   await noteFromBot(m.phone, answer);
   await kaiceoBotNote(m.phone, answer);
   if (answer.sendBrochure && settings.brochure) await brochure(m.phone, settings.brochure);
-  if (answer.handoff) await flagNeedsStaff(m.phone);
+  if (answer.handoff) {
+    await alertStaff(m, "WhatsApp: needs you");
+    await flagNeedsStaff(m.phone);
+  }
 }
 
 async function photoOf(m: WaIncoming): Promise<string | undefined> {

@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import { crmGuard, noStore } from "@/src/lib/crm/guard";
 import { getReminderSettings, recentReminders, saveReminderSettings } from "@/src/lib/crm/reminders";
-import { toChoice, toNewTemplate, type Choice } from "@/src/lib/crm/templateRules";
-import { listTemplates, submitTemplate } from "@/src/lib/wa/templates";
+import { toChoice, type Choice } from "@/src/lib/crm/templateRules";
+import { listTemplates } from "@/src/lib/wa/templates";
 
 export const dynamic = "force-dynamic";
 
@@ -21,21 +21,11 @@ export async function GET(request: Request) {
   return NextResponse.json({ settings: await getReminderSettings(), recent: await recentReminders(), choices, choicesError }, { headers: noStore });
 }
 
-/** Saves the settings, or with { newMessage } sends a new wording to WhatsApp for approval. */
+/** Saves the settings. */
 export async function POST(request: Request) {
   const g = await crmGuard(request, { write: true });
   if (g instanceof NextResponse) return g;
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
   if (!body || typeof body !== "object") return NextResponse.json({ error: "BAD_REQUEST" }, { status: 400 });
-  if (typeof body.newMessage === "string") {
-    const made = toNewTemplate(body.newMessage, Date.now());
-    if ("error" in made) return NextResponse.json({ error: "BAD_REQUEST", message: made.error }, { status: 400 });
-    try {
-      await submitTemplate(made.body);
-    } catch (e) {
-      return NextResponse.json({ error: "REFUSED", message: e instanceof Error ? e.message : "WhatsApp refused it." }, { status: 502 });
-    }
-    return NextResponse.json({ ok: true });
-  }
   return NextResponse.json({ settings: await saveReminderSettings(body) });
 }
