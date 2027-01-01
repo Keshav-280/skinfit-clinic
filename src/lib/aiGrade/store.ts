@@ -1,7 +1,10 @@
 import "server-only";
 import { sql } from "drizzle-orm";
 import { db } from "@/src/db";
+import { fitCuts, instantGrades, modelOnly, modelScore, worstGap, type Fitted, type Scores } from "@/src/lib/aiGrade/instant";
 import { AI_RULES, agreement, readAnswer } from "@/src/lib/aiGrade/rules";
+import { getFaceAnalysisServiceSecret } from "@/src/lib/faceAnalysisEnv";
+import { runFaceAnalysisService } from "@/src/lib/faceAnalysisInference";
 import { image as gradingImage, saveMarks, state as gradingState } from "@/src/lib/grading/store";
 import { cleanMarks, graderName, type Marks } from "@/src/lib/grading/rules";
 import { getStorage } from "@/src/lib/infra";
@@ -20,6 +23,7 @@ const STATEMENTS = [
     marks jsonb, note text NOT NULL DEFAULT '', model text NOT NULL DEFAULT '', error text NOT NULL DEFAULT '', tokens integer NOT NULL DEFAULT 0,
     staff jsonb, staff_by text NOT NULL DEFAULT '', updated_at timestamptz NOT NULL DEFAULT now())`,
   `CREATE TABLE IF NOT EXISTS ai_grade_settings (key text PRIMARY KEY, value text NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS grade_model_scores (photo_id text PRIMARY KEY, scores jsonb NOT NULL, scored_at timestamptz NOT NULL DEFAULT now())`,
 ];
 let ready: Promise<void> | null = null;
 function ensure(): Promise<void> {
@@ -233,4 +237,109 @@ export async function saveStaff(key: string, marks: Marks, by: string): Promise<
   // one given without it, and must not overwrite what was entered on the grading page
   if (saved && key.startsWith("g:")) await saveMarks(graderName((by || "staff") + " ai review"), key.slice(2), marks);
   return saved;
+}
+
+/* ---- instant grade: our own model and the patient's answers, no outside AI ---- */
+
+/** The hand grades of whoever graded the most photos, with the model's scores for the same photos. */
+async function handGraded(): Promise<Array<{ staff: Marks; scores: Scores }>> {
+  await gradingState("visionai"); // makes sure the grading tables exist
+  const found = await rows(sql`SELECT m.marks, s.scores FROM grade_marks m JOIN grade_model_scores s ON s.photo_id = m.photo_id
+    WHERE m.grader = (SELECT grader FROM grade_marks WHERE grader <> 'visionai' AND grader NOT LIKE '%aireview' GROUP BY grader ORDER BY count(*) DESC LIMIT 1)`);
+  return found.map((r) => ({ staff: cleanMarks(r.marks), scores: r.scores as Scores }));
+}
+
+function cutsFrom(graded: Array<{ staff: Marks; scores: Scores }>): Fitted {
+  const out: Fitted = {};
+  for (const key of ["acne", "pigmentation", "ageing"] as const) {
+    const items = graded
+      .map((g) => ({ score: modelScore[key](g.scores), grade: "ABCD".indexOf(g.staff[key] ?? "-") }))
+      .filter((i): i is { score: number; grade: number } => i.score !== null && i.grade >= 0);
+    // too few grades would give cut-offs that mean nothing
+    if (items.length >= 30) out[key] = fitCuts(items);
+  }
+  return out;
+}
+
+/* the model's scores for a scan's front photo, asked once and then kept */
+async function scanScores(key: string, ref: string): Promise<Scores | null> {
+  const [kept] = await rows(sql`SELECT scores FROM grade_model_scores WHERE photo_id = ${key}`);
+  if (kept) return kept.scores as Scores;
+  const baseUrl = process.env.FACE_ANALYSIS_SERVICE_URL?.trim();
+  const photo = baseUrl ? await bytes(ref, 1600) : null;
+  if (!baseUrl || !photo) return null;
+  try {
+    const file = new File([new Uint8Array(photo)], "front.jpg", { type: "image/jpeg" });
+    const { modelFeatureScores } = await runFaceAnalysisService(file, { baseUrl, apiKey: getFaceAnalysisServiceSecret() });
+    await rows(sql`INSERT INTO grade_model_scores (photo_id, scores) VALUES (${key}, ${JSON.stringify(modelFeatureScores)}::jsonb) ON CONFLICT (photo_id) DO NOTHING`);
+    return modelFeatureScores;
+  } catch (e) {
+    console.error("[instant grade]", e instanceof Error ? e.message : e);
+    return null;
+  }
+}
+
+const RECENT = 10;
+/** The instant grade of the newest app scans, and how the same rules compare on the hand-graded photos. */
+export async function instantOverview() {
+  const graded = await handGraded();
+  const fitted = cutsFrom(graded);
+  const found = await rows(sql`SELECT x.key, x.at, x.captures, x.image, u.name, u.age, u.concerns, u.concern_severity
+    FROM ${SCANS} JOIN users u ON u.id = x.user_id WHERE u.role = 'patient' ORDER BY x.at DESC LIMIT ${RECENT}`);
+  const items = [];
+  for (const r of found) {
+    const ref = refsOf(r)[0];
+    const scores = ref ? await scanScores(String(r.key), ref) : null;
+    const profile = {
+      age: r.age === null ? null : Number(r.age),
+      concerns: Array.isArray(r.concerns) ? (r.concerns as string[]) : [],
+      severity: r.concern_severity ? String(r.concern_severity) : null,
+    };
+    items.push({ key: String(r.key), name: String(r.name ?? ""), at: new Date(String(r.at)).toISOString(), modelRead: scores !== null, ...profile, ...instantGrades(scores ?? {}, fitted, profile) });
+  }
+  // the graded photos have no age or answers, so this is the weakest form of the rules
+  return {
+    view: "instant" as const,
+    fitted: Object.keys(fitted),
+    agreement: agreement(graded.map((g) => ({ marks: instantGrades(g.scores, fitted, {}).marks, staff: g.staff }))),
+    items,
+  };
+}
+
+const COMPARE_PAGE = 20;
+/** Each hand-graded photo with the model's grade and the grade a patient would be shown, side by side. */
+export async function compareOverview(page: number, gapsOnly: boolean) {
+  const graded = await handGraded();
+  const fitted = cutsFrom(graded), model = modelOnly(graded);
+  // app patients' photos have an age and answers; the uploaded ones do not
+  const found = await rows(sql`SELECT p.id, m.marks, c.scores, u.age, u.concerns, u.concern_severity FROM grade_photos p
+    JOIN grade_marks m ON m.photo_id = p.id
+    JOIN grade_model_scores c ON c.photo_id = p.id
+    LEFT JOIN scans s ON p.origin = 'scan ' || s.id::text
+    LEFT JOIN users u ON u.id = s.user_id
+    WHERE m.grader = (SELECT grader FROM grade_marks WHERE grader <> 'visionai' AND grader NOT LIKE '%aireview' GROUP BY grader ORDER BY count(*) DESC LIMIT 1)
+    ORDER BY p.id`);
+  const all = found.map((r) => {
+    const yours = cleanMarks(r.marks);
+    const profile = {
+      age: r.age === null ? null : Number(r.age),
+      concerns: Array.isArray(r.concerns) ? (r.concerns as string[]) : [],
+      severity: r.concern_severity ? String(r.concern_severity) : null,
+    };
+    const shown = instantGrades(r.scores as Scores, fitted, profile).marks;
+    return { key: "g:" + String(r.id), yours, model: model(r.scores as Scores), shown, gap: worstGap(yours, shown) };
+  });
+  const list = gapsOnly ? all.filter((i) => i.gap >= 2) : all;
+  const pages = Math.max(1, Math.ceil(list.length / COMPARE_PAGE));
+  const at = Math.min(Math.max(0, page), pages - 1);
+  return {
+    view: "compare" as const,
+    total: all.length,
+    far: all.filter((i) => i.gap >= 2).length,
+    page: at,
+    pages,
+    gapsOnly,
+    agreement: agreement(all.map((i) => ({ marks: i.shown, staff: i.yours }))),
+    items: list.slice(at * COMPARE_PAGE, (at + 1) * COMPARE_PAGE),
+  };
 }

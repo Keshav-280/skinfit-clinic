@@ -15,7 +15,7 @@ button.on{background:#242A5F;border-color:#242A5F;color:#FFF}
 .scan.big{grid-template-columns:1fr}.scan.big img{cursor:zoom-out}.go{background:#242A5F;border-color:#242A5F;color:#FFF;margin-top:8px}
 table{width:100%;border-collapse:collapse}td,th{padding:5px 4px;text-align:left;border-top:1px solid #F0EAE2}
 .g{display:inline-block;min-width:30px;text-align:center;border-radius:8px;padding:2px 8px;background:#E4E6F0;font-weight:700}
-.pick button{padding:4px 10px;margin:1px}.bad{color:#C4694F}
+.pick button{padding:4px 10px;margin:1px}.bad{color:#C4694F}.g.far{background:#C4694F;color:#FFF}button:disabled{opacity:.4;cursor:default}
 @media(max-width:640px){.scan{grid-template-columns:1fr}}
 </style></head><body><main>
 <h1>AI grades</h1>
@@ -25,9 +25,9 @@ table{width:100%;border-collapse:collapse}td,th{padding:5px 4px;text-align:left;
 const D=${DATA};
 const $=(s)=>document.querySelector(s);
 const esc=(s)=>String(s??"").replace(/[&<>"']/g,(c)=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-let O=null,drawn="",view="set",done=false;
+let O=null,drawn="",view="set",done=false,gaps=false,page=0;
 const picks={};
-async function api(body){const r=await fetch("/api/ai-grades"+(body?"":"?view="+view+"&done="+(done?1:0)),{method:body?"POST":"GET",credentials:"same-origin",headers:body?{"Content-Type":"application/json"}:undefined,body:body?JSON.stringify(body):undefined});if(r.status===401){location.reload();throw 0}if(!r.ok)throw new Error("Server error "+r.status);return r.json()}
+async function api(body){const r=await fetch("/api/ai-grades"+(body?"":"?view="+view+"&done="+(done?1:0)+"&gaps="+(gaps?1:0)+"&page="+page),{method:body?"POST":"GET",credentials:"same-origin",headers:body?{"Content-Type":"application/json"}:undefined,body:body?JSON.stringify(body):undefined});if(r.status===401){location.reload();throw 0}if(!r.ok)throw new Error("Server error "+r.status);return r.json()}
 const pct=(a,b)=>b?Math.round(a/b*100)+"%":"-";
 /* what would be saved: your own tap if you made one, otherwise the AI grade */
 const chosen=(s,k)=>(picks[s.key]||{})[k]||s.staff[k]||s.marks[k]||"";
@@ -41,13 +41,43 @@ function card(s){
     +'<button class="go" data-ok="'+esc(s.key)+'">'+(done?"Save changes":"Correct, save")+"</button>";
   return '<div class="card scan"><img loading="lazy" alt="Face photo" src="/api/ai-grades/photo?key='+encodeURIComponent(s.key)+'"><div>'+head+body+"</div></div>";
 }
+const tabs=()=>"<p>"+tab(view==="set","view","set","Photo set")+tab(view==="scans","view","scans","App scans")+tab(view==="instant","view","instant","Instant grade")+tab(view==="compare","view","compare","Compare with mine")+"</p>";
+const agreeRows=(list)=>list.map((a)=>"<tr><td>"+a.label+"</td><td>"+a.photos+"</td><td>"+pct(a.same,a.photos)+"</td><td>"+pct(a.withinOne,a.photos)+"</td><td>"+(a.severe?a.severeMissed+" of "+a.severe:"-")+"</td></tr>").join("");
+function instantCard(s){
+  const about=[s.age?"Age "+s.age:"No age",s.concerns.length?"Chose: "+s.concerns.join(", "):"No concern chosen",s.severity||""].filter(Boolean).join(". ");
+  const head="<b>"+esc(s.name)+"</b><p>"+new Date(s.at).toLocaleString("en-IN",{timeZone:"Asia/Kolkata",dateStyle:"medium",timeStyle:"short"})+"</p><p>"+esc(about)+"</p>"+(s.modelRead?"":'<p class="bad">The model could not read this photo, so these come from age and answers only.</p>');
+  const body="<table><tr><th></th><th>Instant</th><th>From</th></tr>"+D.concerns.map(([k,l])=>"<tr><td>"+l+'</td><td><span class="g">'+s.marks[k]+"</span></td><td>"+esc(s.from[k])+"</td></tr>").join("")+"</table>";
+  return '<div class="card scan"><img loading="lazy" alt="Face photo" src="/api/ai-grades/photo?key='+encodeURIComponent(s.key)+'"><div>'+head+body+"</div></div>";
+}
+function drawInstant(){
+  $("#top").innerHTML=tabs()+"<p>The first grade a patient could be shown at once. It uses our own model, their age and their answers. Nothing is sent outside.</p>"
+    +(O.fitted.length?"":'<p class="bad">The model scores of the graded photos are missing, so the model is not used yet.</p>')
+    +"<table><tr><th>Against your grades (photos only)</th><th>Photos</th><th>Same</th><th>Within one</th><th>Severe called mild</th></tr>"+agreeRows(O.agreement)+"</table>"
+    +"<p>These figures are a little flattering, as the cut-offs were set on the same photos.</p>";
+  $("#scans").innerHTML=O.items.map(instantCard).join("")||'<div class="card">No app scans yet.</div>';
+}
+function compareCard(s){
+  const cell=(v,mine)=>{const far=v&&mine&&mine!=="X"&&Math.abs("ABCD".indexOf(v)-"ABCD".indexOf(mine))>=2;return '<td><span class="g'+(far?" far":"")+'">'+(v||"-")+"</span></td>"};
+  const body="<table><tr><th></th><th>Yours</th><th>Model</th><th>Patient sees</th></tr>"+D.concerns.map(([k,l])=>"<tr><td>"+l+"</td>"+cell(s.yours[k])+cell(s.model[k],s.yours[k])+cell(s.shown[k],s.yours[k])+"</tr>").join("")+"</table>";
+  return '<div class="card scan"><img loading="lazy" alt="Face photo" src="/api/ai-grades/photo?key='+encodeURIComponent(s.key)+'"><div>'+body+"</div></div>";
+}
+function drawCompare(){
+  $("#top").innerHTML=tabs()+"<p>Your grade, what the model says on its own, and what a patient would be shown. Red means two or more grades from yours.</p>"
+    +"<table><tr><th>Patient sees, against yours</th><th>Photos</th><th>Same</th><th>Within one</th><th>Severe called mild</th></tr>"+agreeRows(O.agreement)+"</table>"
+    +"<p>These figures are a little flattering, as the cut-offs were set on the same photos.</p>"
+    +"<p>"+tab(!gaps,"gaps","0","All "+O.total)+tab(gaps,"gaps","1","Two or more grades apart ("+O.far+")")+"</p>"
+    +'<p><button data-a="page" data-v="'+(O.page-1)+'"'+(O.page?"":" disabled")+">Previous</button> Page "+(O.page+1)+" of "+O.pages+' <button data-a="page" data-v="'+(O.page+1)+'"'+(O.page+1<O.pages?"":" disabled")+">Next</button></p>";
+  $("#scans").innerHTML=O.items.map(compareCard).join("")||'<div class="card">'+(O.total?"No photo is that far from your grade.":"The model has not scored your graded photos yet.")+"</div>";
+}
 function draw(){
   const sig=JSON.stringify([O,view,done,picks]);if(sig===drawn)return;drawn=sig;
-  const ag=O.agreement.map((a)=>"<tr><td>"+a.label+"</td><td>"+a.photos+"</td><td>"+pct(a.same,a.photos)+"</td><td>"+pct(a.withinOne,a.photos)+"</td><td>"+(a.severe?a.severeMissed+" of "+a.severe:"-")+"</td></tr>").join("");
+  if(O.view==="instant")return drawInstant();
+  if(O.view==="compare")return drawCompare();
+  const ag=agreeRows(O.agreement);
   const controls=view==="set"
     ?'<p><button data-a="set" class="'+(O.setOn?"on":"")+'">'+(O.setOn?"Grading... press to stop":"Grade the photo set with AI")+"</button></p><p>"+O.graded+" of "+O.photos+" photos graded by AI"+(O.failed?", "+O.failed+" failed":"")+". You have reviewed "+O.reviewed+".</p>"+(O.photos?"":'<p class="bad">There are no photos yet. Add them on the grading page.</p>')
     :'<p><button data-a="auto" class="'+(O.auto?"on":"")+'">Grade new scans: '+(O.auto?"on":"off")+'</button> <button data-a="recent">Grade the last 10 scans</button></p><p>'+O.graded+" scans graded. You have reviewed "+O.reviewed+".</p>";
-  $("#top").innerHTML="<p>"+tab(view==="set","view","set","Photo set")+tab(view==="scans","view","scans","App scans")+"</p>"+controls
+  $("#top").innerHTML=tabs()+controls
    +"<p>Grading sends the photos to OpenAI and costs money. "+O.tokens.toLocaleString("en-IN")+" tokens used so far.</p>"
    +(O.charts?"":'<p class="bad">No grading charts are loaded yet. Upload them on the grading page first, or the AI grades from the written rules alone.</p>')
    +"<table><tr><th>AI against your grades</th><th>Photos</th><th>Same</th><th>Within one</th><th>Severe called mild</th></tr>"+ag+"</table>"
@@ -56,12 +86,15 @@ function draw(){
   $("#scans").innerHTML=O.items.map(card).join("")||'<div class="card">'+(done?"Nothing reviewed yet.":"Nothing waiting for review.")+"</div>";
   document.querySelectorAll(".scan img").forEach((i)=>{if(big.has(i.getAttribute("src")))i.parentElement.classList.add("big")});
 }
-async function load(){try{O=await api();draw()}catch(e){if(!O)$("#top").textContent="Could not load. Reload the page."}}
+let busy="";
+async function load(){const asked=[view,gaps,page].join();if(busy===asked)return;busy=asked;try{const got=await api();if(asked===[view,gaps,page].join()){O=got;draw()}}catch(e){if(!O||O.view!==view)$("#top").textContent="Could not load. Reload the page."}finally{if(busy===asked)busy=""}}
 document.addEventListener("click",async(e)=>{
   if(e.target.matches(".scan img")){e.target.parentElement.classList.toggle("big");return}
   const b=e.target.closest("button");if(!b||!O)return;
   try{
-    if(b.dataset.a==="view"){view=b.dataset.v;return load()}
+    if(b.dataset.a==="view"){view=b.dataset.v;$("#top").innerHTML="Loading";$("#scans").innerHTML="";drawn="";return load()}
+    if(b.dataset.a==="gaps"){gaps=b.dataset.v==="1";page=0;return load()}
+    if(b.dataset.a==="page"){page=Number(b.dataset.v);await load();window.scrollTo(0,0);return}
     if(b.dataset.a==="done"){done=b.dataset.v==="1";return load()}
     if(b.dataset.a==="set"){if(!O.setOn&&!confirm("Send every ungraded photo of the set to OpenAI and grade it? This costs money."))return;await api({action:"set",on:!O.setOn});return load()}
     if(b.dataset.a==="auto"){if(!O.auto&&!confirm("Grade every new scan by itself? The face photos are sent to OpenAI."))return;await api({action:"auto",on:!O.auto});return load()}
@@ -70,5 +103,5 @@ document.addEventListener("click",async(e)=>{
     if(b.dataset.ok){const s=O.items.find((x)=>x.key===b.dataset.ok);const marks={};D.concerns.forEach(([k])=>{if(chosen(s,k))marks[k]=chosen(s,k)});await api({action:"staff",key:s.key,marks});delete picks[s.key];return load()}
   }catch(err){alert("Could not save. Try again.")}
 });
-load();setInterval(()=>{if(!document.hidden)load()},15000);
+load();setInterval(()=>{if(!document.hidden&&view!=="instant"&&view!=="compare")load()},15000);
 </script></body></html>`;
