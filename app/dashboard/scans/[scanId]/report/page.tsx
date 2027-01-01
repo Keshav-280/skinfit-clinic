@@ -1,4 +1,5 @@
 import { isStaffScored } from "@/src/lib/staffReview/model";
+import { reportLocked } from "@/src/lib/report/reportLock";
 import { ClinicReviewNote } from "@/components/report/ClinicReviewNote";
 import { comparableScanCondition } from "@/src/lib/staffReview/sql";
 import { notFound, redirect } from "next/navigation";
@@ -307,7 +308,7 @@ export default async function KaiScanReportPage({
     const paramRows = buildKaiReportParamRowsFromRag(resolved.resolvedRagParamValues);
     const gradeInfo = scoreToGrade(metrics.overall_score);
     const topConcern = pickTopConcernName(paramRows);
-    const locked = !isStaffScored(row.scores);
+    const locked = reportLocked(row.createdAt, isStaffScored(row.scores));
     const annotatedByPose = locked ? null : annotatedPhotosForScan(row.scores);
     const scanImages = galleryImages(row.id, faceCaptureImages, annotatedByPose);
 
@@ -540,7 +541,7 @@ export default async function KaiScanReportPage({
         escalate: Boolean(llm?.escalate),
       });
 
-  const locked = !isStaffScored(row.scores);
+  const locked = reportLocked(row.createdAt, isStaffScored(row.scores));
   const annotatedByPose = locked ? null : annotatedPhotosForScan(row.scores);
   const currentImages = galleryImages(row.id, faceCaptureImages, annotatedByPose);
   const prevFace =
