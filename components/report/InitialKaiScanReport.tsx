@@ -13,12 +13,12 @@ import type {
 import type { KaiReportParamRow } from "@/src/lib/kaiReportMapping";
 import { ReportShell } from "./ReportShell";
 import { ReportAutoRefresh } from "./ReportAutoRefresh";
-import { ReportHero } from "./ReportHero";
 import { FaceMapSection } from "./FaceMapSection";
 import type { ZoomMarks } from "@/src/lib/report/markZoom";
 import { ParameterTiles } from "./ParameterTiles";
 import { TakeawayCard } from "./TakeawayCard";
-import { SkinRadarCard, SkinTypeCard } from "./SkinProfileCards";
+import { LockedSection } from "./LockedSection";
+import { SkinScoresCard, SkinTypeCard } from "./SkinProfileCards";
 import type { SkinTypeCode } from "@/src/lib/report/priorities";
 import { ReportSummaryCard } from "./ReportSummaryCard";
 import type { ReportGlance } from "@/src/lib/report/reportGlance";
@@ -36,6 +36,8 @@ import {
 
 export type InitialKaiScanReportProps = {
   scanId: number;
+  /** No staff review yet: markings, scores and comparisons stay closed. */
+  locked?: boolean;
   grade: string;
   headline: string;
   scanDateLabel: string;
@@ -65,6 +67,7 @@ export type InitialKaiScanReportProps = {
 
 export function InitialKaiScanReport({
   scanId,
+  locked = false,
   grade,
   headline,
   scanDateLabel,
@@ -104,16 +107,6 @@ export function InitialKaiScanReport({
       name: p.shortName,
       grade: p.grade,
       color: p.gradeColor,
-    }));
-
-  const watchChips = [...parameters]
-    .sort((a, b) => b.severity - a.severity)
-    .slice(0, 2)
-    .map((p) => ({
-      name: p.shortName,
-      grade: p.grade,
-      color: p.gradeColor,
-      id: p.concernChipId ?? undefined,
     }));
 
   function selectConcern(id: ConcernChipId) {
@@ -202,6 +195,8 @@ export function InitialKaiScanReport({
           badge: { label: "Starting line", type: "flat" },
           meta: { left: "Baseline scan", right: scanDateLabel },
         }}
+        locked={locked}
+        note={locked ? undefined : "Scores are out of 100. 100 is the best and 1 is the lowest."}
         toolbar={
           <Link
             href="/dashboard/history"
@@ -212,35 +207,18 @@ export function InitialKaiScanReport({
           </Link>
         }
       >
-        <div className="report-enter report-enter-d1">
-          <ReportHero
-            layout="bar"
-            grade={grade}
-            title={watchTitle(parameters)}
-            headline={headline}
-            meta={{ left: "Baseline scan", right: scanDateLabel }}
-            movementBadge={{ label: "Starting line", type: "flat" }}
-            positionBar={{ current: position }}
-            subtitle={subtitle}
-            watchChips={watchChips}
-            onWatchChip={selectConcern}
-          />
-        </div>
-
-        <p className="mx-auto w-fit rounded-full bg-white px-3 py-1.5 text-center text-[11px] font-medium text-[#5B6478] ring-1 ring-[#E4E6F0]">
-          Scores are out of 100. 100 is the best and 1 is the lowest.
-        </p>
-
         {skinType ? <SkinTypeCard skinType={skinType} /> : null}
-        <SkinRadarCard parameters={parameters} />
+        {locked ? <LockedSection title="Your skin scores" /> : <SkinScoresCard parameters={parameters} />}
 
-        <div className="report-enter report-enter-d2">
-          <ParameterTiles
-            parameters={parameters}
-            activeKey={openParam}
-            onSelect={selectParam}
-          />
-        </div>
+        {locked ? null : (
+          <div className="report-enter report-enter-d2">
+            <ParameterTiles
+              parameters={parameters}
+              activeKey={openParam}
+              onSelect={selectParam}
+            />
+          </div>
+        )}
 
         <div className="report-enter report-enter-d3">
           {glance ? <ReportSummaryCard glance={glance} /> : <TakeawayCard text={synthesis || baselineBody} />}
@@ -276,13 +254,11 @@ export function InitialKaiScanReport({
         </div>
 
         <ReportShareFooter
-          shareText={`My SkinFit starting point: ${grade}/100. ${headline}`}
-          onDownloadPdf={() =>
-            downloadKaiReportPdf(
-              pdfData,
-              `skinfit-kai-report-${scanId}.pdf`,
-              doctorName
-            )
+          shareText={locked ? "My SkinFit kAI skin report is being verified." : `My SkinFit starting point: ${grade}/100. ${headline}`}
+          onDownloadPdf={
+            locked
+              ? undefined
+              : () => downloadKaiReportPdf(pdfData, `skinfit-kai-report-${scanId}.pdf`, doctorName)
           }
         />
       </FaceMapSection>

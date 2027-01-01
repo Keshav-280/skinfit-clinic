@@ -7,7 +7,8 @@ import type { ConcernChipId } from "@/components/dashboard/ConcernChips";
 import { dismissUnreadReadyScan } from "@/src/lib/scanJobNotifications";
 import type { MovementGroups } from "@/src/lib/report/buildMovementGroups";
 import type { KaiReportParamRow } from "@/src/lib/kaiReportMapping";
-import { SkinRadarCard, SkinTypeCard } from "./SkinProfileCards";
+import { LockedSection } from "./LockedSection";
+import { SkinScoresCard, SkinTypeCard } from "./SkinProfileCards";
 import type { SkinTypeCode } from "@/src/lib/report/priorities";
 import { ReportSummaryCard } from "./ReportSummaryCard";
 import type { ReportGlance } from "@/src/lib/report/reportGlance";
@@ -17,19 +18,16 @@ import type {
   WrinkleLine,
 } from "@/src/lib/scanDetectionRegions";
 import { ReportShell } from "./ReportShell";
-import { ReportHero } from "./ReportHero";
 import { ThenNowCompare } from "./ThenNowCompare";
 import { ReportAutoRefresh } from "./ReportAutoRefresh";
 import { FaceMapSection } from "./FaceMapSection";
 import type { ZoomMarks } from "@/src/lib/report/markZoom";
 import { MovementSection } from "./MovementSection";
 import { AttributionSection } from "./AttributionSection";
-import { WeekRecap } from "./WeekRecap";
-import { ActionItem } from "./ActionItem";
 import { NextStepCTA } from "./NextStepCTA";
 import { ReportShareFooter } from "./ReportShareFooter";
 import { GoogleReviewPrompt } from "./GoogleReviewPrompt";
-import { REPORT_CARD, REPORT_PILL, coverHeadline, shortHeadline } from "./reportCopy";
+import { coverHeadline, shortHeadline } from "./reportCopy";
 import type { ReportFocusAction } from "@/src/lib/report/reportFocusActions";
 import {
   downloadKaiReportPdf,
@@ -39,6 +37,8 @@ import {
 
 export type UpdateKaiScanReportProps = {
   scanId: number;
+  /** No staff review yet: markings, scores and comparisons stay closed. */
+  locked?: boolean;
   grade: string;
   headline: string;
   metaLeft: string;
@@ -82,6 +82,7 @@ export type UpdateKaiScanReportProps = {
 
 export function UpdateKaiScanReport({
   scanId,
+  locked = false,
   grade,
   headline,
   metaLeft,
@@ -105,9 +106,6 @@ export function UpdateKaiScanReport({
   glance,
   skinType,
   attributionCards,
-  weekRecap,
-  weekHighlight,
-  actions,
   nextStep,
   doctorName,
   aiUnavailable,
@@ -129,16 +127,6 @@ export function UpdateKaiScanReport({
       color: p.gradeColor,
     }));
 
-  const watchChips = [...parameters]
-    .sort((a, b) => b.severity - a.severity)
-    .slice(0, 2)
-    .map((p) => ({
-      name: p.shortName,
-      grade: p.grade,
-      color: p.gradeColor,
-      id: p.concernChipId ?? undefined,
-    }));
-
   function selectConcern(id: ConcernChipId) {
     setConcern(id);
   }
@@ -157,8 +145,8 @@ export function UpdateKaiScanReport({
     glance,
     skinType,
     parameters: pdfParamsFromRows(parameters),
-    actions,
-    actionsHeading: "Focus next week",
+    actions: [],
+    actionsHeading: "",
     nextStep,
     primary: { label: "Book your visit", href: "/dashboard?book=1" },
     secondary: {
@@ -168,8 +156,6 @@ export function UpdateKaiScanReport({
     thenNow,
     movementGroups,
     attribution: attributionCards,
-    weekRecap,
-    weekHighlight,
   };
 
   return (
@@ -196,6 +182,8 @@ export function UpdateKaiScanReport({
           badge: movementBadge,
           meta: { left: metaLeft, right: metaRight },
         }}
+        locked={locked}
+        note={locked ? undefined : "Scores are out of 100. 100 is the best and 1 is the lowest."}
         toolbar={
           <Link
             href="/dashboard/history"
@@ -208,37 +196,16 @@ export function UpdateKaiScanReport({
       >
         <ReportAutoRefresh enabled={Boolean(aiUnavailable)} />
 
-        <div className="report-enter report-enter-d1">
-          <ReportHero
-            layout="bar"
-            grade={grade}
-            title={shortHeadline(headline)}
-            headline={headline}
-            meta={{ left: metaLeft, right: metaRight }}
-            movementBadge={movementBadge}
-            positionBar={{
-              current: position.current,
-              previous: position.previous,
-            }}
-            subtitle={subtitle}
-            watchChips={watchChips}
-            onWatchChip={selectConcern}
-          />
-        </div>
-
-        <p className="mx-auto w-fit rounded-full bg-white px-3 py-1.5 text-center text-[11px] font-medium text-[#5B6478] ring-1 ring-[#E4E6F0]">
-          Scores are out of 100. 100 is the best and 1 is the lowest.
-        </p>
-
         {skinType ? <SkinTypeCard skinType={skinType} /> : null}
-        <SkinRadarCard parameters={parameters} />
+        {locked ? <LockedSection title="Your skin scores" /> : <SkinScoresCard parameters={parameters} />}
 
         {glance ? (
           <div className="report-enter report-enter-d2">
-            <ReportSummaryCard glance={glance} />
+            <ReportSummaryCard glance={locked ? { ...glance, move: null } : glance} />
           </div>
         ) : null}
 
+        {/* only the patient's own photos, so it stays open before verification */}
         <div className="report-enter report-enter-d2">
           <ThenNowCompare
             previousImage={thenNow.previous}
@@ -248,37 +215,17 @@ export function UpdateKaiScanReport({
           />
         </div>
 
-        <div className="report-enter report-enter-d3">
-          <MovementSection groups={movementGroups} />
-        </div>
+        {locked ? (
+          <LockedSection title="What moved" />
+        ) : (
+          <div className="report-enter report-enter-d3">
+            <MovementSection groups={movementGroups} />
+          </div>
+        )}
 
         <div className="report-enter report-enter-d4">
           <AttributionSection cards={attributionCards} />
         </div>
-
-        <div className="report-enter report-enter-d5">
-          <WeekRecap data={weekRecap} highlight={weekHighlight} />
-        </div>
-
-        <section className={`report-enter report-enter-d5 ${REPORT_CARD} px-3.5 py-3`}>
-          <div className="mb-1 flex items-center justify-between">
-            <span className={REPORT_PILL}>Focus next week</span>
-            <span className="text-[11px] font-medium text-[#8B93A4]">
-              Three steps
-            </span>
-          </div>
-          <div>
-            {actions.map((action, i) => (
-              <ActionItem
-                key={i}
-                number={i + 1}
-                title={action.title}
-                detail={action.detail}
-                last={i === actions.length - 1}
-              />
-            ))}
-          </div>
-        </section>
 
         <NextStepCTA
           heading={nextStep.heading}
@@ -294,13 +241,11 @@ export function UpdateKaiScanReport({
         />
 
         <ReportShareFooter
-          shareText={`SkinFit kAI: ${shareLine}`}
-          onDownloadPdf={() =>
-            downloadKaiReportPdf(
-              pdfData,
-              `skinfit-kai-report-${scanId}.pdf`,
-              doctorName
-            )
+          shareText={locked ? "My SkinFit kAI skin report is being verified." : `SkinFit kAI: ${shareLine}`}
+          onDownloadPdf={
+            locked
+              ? undefined
+              : () => downloadKaiReportPdf(pdfData, `skinfit-kai-report-${scanId}.pdf`, doctorName)
           }
         />
       </FaceMapSection>

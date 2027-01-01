@@ -430,18 +430,13 @@
     },
     {
       "id": "COMPARE-LABEL",
-      "title": "'last week' only when the previous scan was within about a week; otherwise the real gap; legend says 'Last scan'",
+      "title": "'last week' only when the previous scan was within about a week; otherwise the real gap",
       "source": "6 Nov feedback (compared to 'Last week' when previous scan was 26 days earlier)",
       "checks": [
         {
           "type": "present",
           "file": "src/lib/report/gradeComputation.ts",
           "pattern": "previousScanWhen"
-        },
-        {
-          "type": "present",
-          "file": "components/report/PositionBar.tsx",
-          "pattern": "Last scan"
         },
         {
           "type": "absent",
@@ -984,37 +979,6 @@
       ]
     },
     {
-      "id": "YOUR-WEEK-CARD",
-      "title": "'Your week': boxes are the patient's real check-in figures (dash when none); the line under them is AI-written (a light optional invitation when there is no check-in); no fixed sentence from code",
-      "source": "Open items #6",
-      "checks": [
-        {
-          "type": "absent",
-          "pattern": "templateWeekHighlight",
-          "paths": [
-            "app",
-            "src",
-            "components"
-          ],
-          "exclude": []
-        },
-        {
-          "type": "present",
-          "file": "app/dashboard/scans/[scanId]/report/page.tsx",
-          "pattern": "weekRecapFromWellness\\(wellness\\)"
-        },
-        {
-          "type": "present",
-          "file": "src/lib/report/updateReportPrompt.ts",
-          "pattern": "WITHOUT a check-in"
-        },
-        {
-          "type": "manual",
-          "how": "Open a report for a patient with no weekly check-in: four dashes and one gentle invitation line (or no line while the AI is still writing). Decide whether four dashes look right or the boxes should hide."
-        }
-      ]
-    },
-    {
       "id": "SMALL-MOVE-WORDING",
       "title": "A move of 3-4 points is described as 'a little' better or softer, in chat, report and Score notes",
       "source": "Open items #7",
@@ -1460,15 +1424,15 @@
     },
     {
       "id": "FIRST-LOOK-REPORT",
-      "title": "While a scan waits for the clinic's review the patient sees a first look: a then-vs-now photo slider and an at-a-glance summary with no scores; every other report section is shown locked with one line saying it unlocks after the dermatologist's detailed review",
+      "title": "While a scan waits for the clinic's review the patient sees a first look: the photo (with the then-vs-now slider when there is an earlier scan), skin type, A to D grades marked as a first estimate, and at a glance; every other report section is shown locked (founder, 1 January 2027)",
       "source": "Founder, 16 December 2026: make an initial report before the 24-48 hour report",
       "checks": [
         { "type": "present", "file": "src/lib/scanReview/firstLookRules.ts", "pattern": "unlocked after a detailed review by the dermatologist at the clinic" },
-        { "type": "present", "file": "app/dashboard/first-look/page.tsx", "pattern": "ThenNowCompare" },
+        { "type": "present", "file": "app/dashboard/first-look/page.tsx", "pattern": "FirstLookView" },
         { "type": "present", "file": "app/dashboard/first-look/page.tsx", "pattern": "FirstLookLockedSections" },
         { "type": "present", "file": "src/lib/scanReview/firstLookRules.ts", "pattern": "must not contain any digit, number, score or percentage" },
         { "type": "present", "file": "components/dashboard/UnderReviewNotice.tsx", "pattern": "See your first look" },
-        { "type": "manual", "how": "After deploy: take a scan with a test account that already has an older scan. On the under-review screen tap See your first look: the photo slider shows the older photo and today's, the At a glance card appears within a minute or two with no digit anywhere, and seven locked sections each show the one unlock line. Then submit the staff review at /skin-review: the same address now opens the full report. Also check a brand new account (no older scan): it shows Your starting photo, not a slider." }
+        { "type": "manual", "how": "After deploy: take a scan with a test account. The first look shows the photo, skin type (if the profile has an age), five grades marked as a first estimate, At a glance, and locked cards. With an older scan, the photo is a Then / Now slider. Then submit the staff review at /skin-review: the same address opens the full report." }
       ]
     },
     {
@@ -1560,14 +1524,14 @@
     },
     {
       "id": "PRIORITIES-WEB-GRAPH-SKIN-TYPE",
-      "title": "Three priorities (scores decide when clearly worst, otherwise the questionnaire), a web graph of the six scores, the four-letter skin type, and collagen instead of volume",
+      "title": "Three priorities (scores decide when clearly worst, otherwise the questionnaire), a bar graph of the six scores (web graph replaced by the founder, 1 January 2027), the four-letter skin type, and collagen instead of volume",
       "source": "Founder, 17 December 2026",
       "checks": [
         { "type": "present", "file": "src/lib/report/priorities.ts", "pattern": "export function pickPriorities" },
-        { "type": "present", "file": "components/report/SkinProfileCards.tsx", "pattern": "SkinRadarCard" },
+        { "type": "present", "file": "components/report/SkinProfileCards.tsx", "pattern": "SkinScoresCard" },
         { "type": "present", "file": "components/report/UpdateKaiScanReport.tsx", "pattern": "SkinTypeCard" },
         { "type": "present", "file": "src/lib/kaiReportMapping.ts", "pattern": "Sagging & collagen" },
-        { "type": "manual", "how": "After deploy: open a reviewed report on a phone: skin type, web graph with six labelled scores that are not cut off, and the same in the PDF. (The At a glance card no longer has a Your Priorities line, by the founder, 17 December 2026.)" }
+        { "type": "manual", "how": "After deploy: open a reviewed report on a phone: skin type, six labelled score bars; the PDF lists the same scores as bars. (The At a glance card no longer has a Your Priorities line, by the founder, 17 December 2026.)" }
       ]
     },
     {

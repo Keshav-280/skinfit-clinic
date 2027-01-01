@@ -3,67 +3,25 @@ import type { SkinTypeCode } from "@/src/lib/report/priorities";
 import { REPORT_CARD, REPORT_PILL } from "./reportCopy";
 
 const ORDER = ["active_acne", "acne_scars", "pigmentation", "under_eye", "wrinkles", "sagging_volume"];
-const R = 88;
-const CX = 160;
-const CY = 128;
-
-const point = (i: number, n: number, value: number) => {
-  const angle = -Math.PI / 2 + (i * 2 * Math.PI) / n;
-  const r = (R * Math.max(0, Math.min(100, value))) / 100;
-  return [CX + r * Math.cos(angle), CY + r * Math.sin(angle)] as const;
-};
-
-/** The six scores as a web graph: the further out, the better. */
-export function SkinRadarCard({ parameters }: { parameters: KaiReportParamRow[] }) {
+/** The six scores as bars: the longer, the better. */
+export function SkinScoresCard({ parameters }: { parameters: KaiReportParamRow[] }) {
   const rows = ORDER.flatMap((key) => parameters.filter((p) => p.key === key));
-  const n = rows.length;
-  if (n < 3) return null;
-  const ring = (value: number) => rows.map((_, i) => point(i, n, value).join(",")).join(" ");
+  if (!rows.length) return null;
   return (
     <section className={`${REPORT_CARD} px-3.5 py-3`}>
-      <span className={REPORT_PILL}>Your skin web</span>
-      <svg
-        viewBox="0 0 320 262"
-        className="mx-auto mt-2 w-full max-w-[360px]"
-        role="img"
-        aria-label={`Scores out of 100: ${rows.map((p) => `${p.shortName} ${p.score100}`).join(", ")}`}
-      >
-        {[20, 40, 60, 80, 100].map((v) => (
-          <polygon key={v} points={ring(v)} fill="none" stroke="#E4E6F0" strokeWidth="1" />
+      <span className={REPORT_PILL}>Your skin scores</span>
+      <ul className="mt-3 space-y-2.5">
+        {rows.map((p) => (
+          <li key={p.key} className="grid grid-cols-[84px_1fr_28px] items-center gap-2.5">
+            <span className="text-[12px] text-[#5B6478]">{p.shortName}</span>
+            <span className="h-2.5 overflow-hidden rounded-full bg-[#E4E6F0]" aria-hidden>
+              <span className="block h-full rounded-full bg-[#1E1B31]" style={{ width: `${Math.max(0, Math.min(100, p.score100))}%` }} />
+            </span>
+            <span className="text-right text-[13px] font-bold tabular-nums text-[#1E1B31]">{p.score100}</span>
+          </li>
         ))}
-        {rows.map((p, i) => {
-          const [x, y] = point(i, n, 100);
-          return <line key={p.key} x1={CX} y1={CY} x2={x} y2={y} stroke="#E4E6F0" strokeWidth="1" />;
-        })}
-        <polygon
-          points={rows.map((p, i) => point(i, n, p.score100).join(",")).join(" ")}
-          fill="#1E1B31"
-          fillOpacity="0.14"
-          stroke="#1E1B31"
-          strokeWidth="2"
-          strokeLinejoin="round"
-        />
-        {rows.map((p, i) => {
-          const [x, y] = point(i, n, p.score100);
-          const [lx, ly] = point(i, n, 100);
-          const side = Math.round(lx - CX);
-          const anchor = side > 5 ? "start" : side < -5 ? "end" : "middle";
-          const tx = lx + (side > 5 ? 8 : side < -5 ? -8 : 0);
-          const ty = ly + (side === 0 ? (ly < CY ? -18 : 16) : -2);
-          return (
-            <g key={p.key}>
-              <circle cx={x} cy={y} r="3" fill="#1E1B31" />
-              <text x={tx} y={ty} textAnchor={anchor} fontSize="10.5" fill="#6B7280">
-                {p.shortName}
-              </text>
-              <text x={tx} y={ty + 13} textAnchor={anchor} fontSize="12.5" fontWeight="700" fill="#1E1B31">
-                {p.score100}
-              </text>
-            </g>
-          );
-        })}
-      </svg>
-      <p className="text-center text-[11px] text-[#8B93A4]">Further from the centre is better. 100 is the best.</p>
+      </ul>
+      <p className="mt-2.5 text-center text-[11px] text-[#8B93A4]">A longer bar is better. 100 is the best.</p>
     </section>
   );
 }

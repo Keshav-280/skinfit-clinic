@@ -2,6 +2,7 @@
  * Designed A4 PDF for the kAI Initial / Update scan reports.
  * Built from the report data with real text (not a screenshot of the web page).
  */
+import { glanceLines } from "@/src/lib/report/goodToKnow";
 import type { jsPDF } from "jspdf";
 import type { KaiGradeTone, KaiReportParamRow } from "@/src/lib/kaiReportMapping";
 import type { MovementGroups, MovementRow } from "@/src/lib/report/buildMovementGroups";
@@ -374,55 +375,6 @@ function drawHeader(d: Doc, data: KaiReportPdfData, logo: Img | null) {
   d.y = bandH + 8;
 }
 
-function drawPositionBar(d: Doc, data: KaiReportPdfData) {
-  const { pdf } = d;
-  if (data.subtitle) {
-    d.paragraph(data.subtitle, { size: 10, color: C.muted, gap: 4 });
-  }
-  d.ensure(24);
-  const barY = d.y + 8;
-  d.fill(C.sand);
-  rr(pdf, M, barY, CW, 2.6, 1.3, 1.3, "F");
-  const px = (v: number) => M + CW * (Math.max(0, Math.min(100, v)) / 100);
-  if (typeof data.position.previous === "number") {
-    d.stroke(C.navy);
-    pdf.setLineWidth(0.5);
-    d.fill(C.white);
-    pdf.circle(px(data.position.previous), barY + 1.3, 2.2, "FD");
-  }
-  d.fill(C.navy);
-  pdf.circle(px(data.position.current), barY + 1.3, 2.6, "F");
-  d.font("normal", 7.5);
-  d.color(C.muted);
-  pdf.text("0", M, barY + 8);
-  pdf.text("50", M + CW / 2, barY + 8, { align: "center" });
-  pdf.text("100", M + CW, barY + 8, { align: "right" });
-  d.font("bold", 8);
-  d.color(C.ink);
-  pdf.text("Now", px(data.position.current), barY - 3, { align: "center" });
-  if (typeof data.position.previous === "number") {
-    d.color(C.muted);
-    pdf.text("Last scan", px(data.position.previous), barY - 3, { align: "center" });
-  }
-  d.y = barY + 13;
-}
-
-function drawWatchChips(d: Doc, params: KaiPdfParam[]) {
-  const worst = [...params].sort((a, b) => a.score100 - b.score100).slice(0, 2);
-  if (!worst.length) return;
-  d.ensure(10);
-  let x = M;
-  d.font("bold", 7.5);
-  d.color(C.muted);
-  d.pdf.text("KEEP AN EYE ON", x, d.y + 4.2);
-  x += d.pdf.getTextWidth("KEEP AN EYE ON") + 4;
-  for (const p of worst) {
-    const w = drawPill(d, `${p.name}  ${p.grade}/100`, x, d.y, TONE_TINT[p.tone], TONE[p.tone]);
-    x += w + 3;
-  }
-  d.y += 12;
-}
-
 function drawImageRow(
   d: Doc,
   items: Array<{ img: Img | null; label: string }>,
@@ -584,49 +536,6 @@ function drawCard(d: Doc, text: string, size: number, color: RGB = C.ink, label?
   d.y += h + 4;
 }
 
-/** The scores as a web graph, matching the card on screen. */
-function drawRadar(d: Doc, params: KaiPdfParam[]) {
-  const n = params.length;
-  const radius = 30;
-  const cx = W / 2;
-  d.ensure(radius * 2 + 22);
-  const cy = d.y + radius + 9;
-  const at = (i: number, value: number) => {
-    const angle = -Math.PI / 2 + (i * 2 * Math.PI) / n;
-    const r = (radius * Math.max(0, Math.min(100, value))) / 100;
-    return [cx + r * Math.cos(angle), cy + r * Math.sin(angle)] as const;
-  };
-  const shape = (values: number[]) => {
-    values.forEach((value, i) => {
-      const [x1, y1] = at(i, value);
-      const [x2, y2] = at((i + 1) % n, values[(i + 1) % n]!);
-      d.pdf.line(x1, y1, x2, y2);
-    });
-  };
-  d.stroke(C.border);
-  d.pdf.setLineWidth(0.2);
-  for (const ringValue of [20, 40, 60, 80, 100]) shape(params.map(() => ringValue));
-  params.forEach((_, i) => {
-    const [x, y] = at(i, 100);
-    d.pdf.line(cx, cy, x, y);
-  });
-  const scores = params.map((p) => Number.parseInt(p.grade, 10) || 0);
-  d.stroke(C.ink);
-  d.pdf.setLineWidth(0.6);
-  shape(scores);
-  params.forEach((p, i) => {
-    const [x, y] = at(i, 100);
-    const side = Math.round(x - cx);
-    const align = side > 2 ? "left" : side < -2 ? "right" : "center";
-    const tx = x + (side > 2 ? 3 : side < -2 ? -3 : 0);
-    const ty = y + (side === 0 ? (y < cy ? -3 : 6) : 1);
-    d.font("normal", 8);
-    d.color(C.ink);
-    d.pdf.text(safe(`${p.name} ${scores[i]}`), tx, ty, { align });
-  });
-  d.y = cy + radius + 12;
-}
-
 /** One card: the opening sentence, then each labelled line. */
 function drawGlance(d: Doc, glance: NonNullable<KaiReportPdfData["glance"]>) {
   const size = 9.5;
@@ -635,7 +544,7 @@ function drawGlance(d: Doc, glance: NonNullable<KaiReportPdfData["glance"]>) {
   const intro = glance.intro ? d.wrap(glance.intro, inner, 10.5, "bold") : [];
   const move = glance.move ? d.wrap(glance.move.text, inner, 10.5, "bold") : [];
   const moveNote = glance.move?.note ? d.wrap(glance.move.note, inner, 9.5, "normal") : [];
-  const rows = glance.lines.map((l) => ({ label: l.label, lines: d.wrap(l.text, inner, size) }));
+  const rows = glanceLines(glance.lines).map((l) => ({ label: l.label, lines: d.wrap(l.text, inner, size) }));
   const h =
     10 +
     (intro.length + move.length) * lineMm(10.5, 1.4) +
@@ -822,8 +731,7 @@ export async function buildKaiReportPdf(
   const d = new Doc(pdf);
 
   drawHeader(d, data, logo);
-  drawPositionBar(d, data);
-  drawWatchChips(d, data.parameters);
+  if (data.subtitle) d.paragraph(data.subtitle, { size: 10, color: C.muted, gap: 4 });
 
   if (data.glance && (data.glance.intro || data.glance.lines.length)) {
     d.section("At a glance", 40);
@@ -863,11 +771,6 @@ export async function buildKaiReportPdf(
     d.section("Your skin type", 12);
     drawCard(d, `${data.skinType.code}: ${data.skinType.words.join(", ")}`, 11);
   }
-  if (data.parameters.length >= 3) {
-    d.section("Your skin web (further from the centre is better)", 80);
-    drawRadar(d, data.parameters);
-  }
-
   d.section(
     `${data.kind === "initial" ? "Your baseline scores" : "Your scores today"} (100 is the best, 1 is the lowest)`
   );

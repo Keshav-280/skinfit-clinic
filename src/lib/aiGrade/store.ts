@@ -399,3 +399,45 @@ export async function compareOverview(page: number, gapsOnly: boolean) {
     items: list.slice(at * COMPARE_PAGE, (at + 1) * COMPARE_PAGE),
   };
 }
+
+/* ---- the first look: grades for a scan that is still waiting for the clinic ---- */
+
+const preparing = new Set<string>();
+
+async function prepare(key: string): Promise<void> {
+  if (preparing.has(key)) return;
+  preparing.add(key);
+  try {
+    const r = await scan(key);
+    const ref = r ? refsOf(r)[0] : undefined;
+    if (!ref) return;
+    await scanScores(key, ref);
+    const trained = await areaModel();
+    if (!trained) return;
+    await gradeAreas(key, trained).catch(async (e) => {
+      console.error("[first grades]", e instanceof Error ? e.message : e);
+      // keep an empty result, so the patient gets the simpler grades instead of waiting for ever
+      await rows(sql`INSERT INTO grade_area_scores (key, model_id, grades) VALUES (${key}, ${trained.id}, '{}'::jsonb)
+        ON CONFLICT (key) DO UPDATE SET model_id = EXCLUDED.model_id, grades = EXCLUDED.grades`);
+    });
+  } finally {
+    preparing.delete(key);
+  }
+}
+
+/** Grades for one waiting scan. Null while they are being worked out; `work` then does it. */
+export async function firstGrades(reviewId: string, userId: string): Promise<{ marks: Marks | null; work?: () => Promise<void> }> {
+  const key = "r:" + reviewId;
+  const trained = await areaModel();
+  const [kept] = await rows(sql`SELECT scores FROM grade_model_scores WHERE photo_id = ${key}`);
+  const [area] = trained ? await rows(sql`SELECT grades FROM grade_area_scores WHERE key = ${key} AND model_id = ${trained.id}`) : [];
+  // the area step is tried even if the model's own scores could not be read
+  if (trained ? !area : !kept) return { marks: null, work: () => prepare(key) };
+  const [u] = await rows(sql`SELECT age, concerns, concern_severity FROM users WHERE id = ${userId}`);
+  const profile = {
+    age: u?.age === null || u?.age === undefined ? null : Number(u.age),
+    concerns: Array.isArray(u?.concerns) ? (u.concerns as string[]) : [],
+    severity: u?.concern_severity ? String(u.concern_severity) : null,
+  };
+  return { marks: instantGrades((kept?.scores ?? {}) as Scores, cutsFrom(await handGraded()), profile, (area?.grades ?? {}) as AreaGrades).marks };
+}

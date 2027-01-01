@@ -63,6 +63,10 @@ type FaceMapSectionProps = {
   onConcernChange?: (id: ConcernChipId) => void;
   /** History / back control, overlaid on the photo. */
   toolbar?: ReactNode;
+  /** Not yet verified by the clinic: photos only, no markings, grade or markers. */
+  locked?: boolean;
+  /** One short line under the markers. */
+  note?: string;
   /** Report body - scrolls up over the sticky face. */
   children?: ReactNode;
 };
@@ -131,6 +135,8 @@ export function FaceMapSection({
   activeConcern: concernProp,
   onConcernChange,
   toolbar,
+  locked = false,
+  note,
   children,
 }: FaceMapSectionProps) {
   const [activeIndex, setActiveIndex] = useState(0);
@@ -292,7 +298,9 @@ export function FaceMapSection({
     if (concernProp == null) return;
     if (showMarksFor(concernProp)) {
       // Tiles lower down the report: bring the photo back so the zoom can be seen.
-      if (concernProp !== "all" && (topRef.current?.getBoundingClientRect().top ?? 0) < 0) {
+      // Side by side on large screens, where the photo is always in view.
+      const stacked = !window.matchMedia("(min-width: 1024px)").matches;
+      if (stacked && concernProp !== "all" && (topRef.current?.getBoundingClientRect().top ?? 0) < 0) {
         topRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
       }
       return;
@@ -324,10 +332,94 @@ export function FaceMapSection({
       ? { width: coverBox.w, height: coverBox.h }
       : { width: "100%", height: "100%" };
 
+  const controls = (
+    <>
+      {multi ? (
+        <div className="-mx-0.5 mb-2.5 flex gap-2 overflow-x-auto px-0.5 pb-0.5 scrollbar-hide lg:mb-2 lg:justify-center">
+          {photos.map((p, i) => {
+            const on = i === activeIndex;
+            return (
+              <button
+                key={`${p.poseId ?? p.label}-${i}`}
+                type="button"
+                onClick={() => selectIndex(i)}
+                className={`relative h-[58px] w-[46px] shrink-0 lg:h-[46px] lg:w-[38px] overflow-hidden rounded-lg border-2 transition ${
+                  on
+                    ? "border-kai-navy ring-1 ring-kai-navy/30"
+                    : "border-transparent opacity-80"
+                }`}
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={p.url}
+                  alt=""
+                  className="h-full w-full object-cover"
+                  draggable={false}
+                />
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
+
+      {locked ? (
+        <p className="px-1 py-2 text-center text-[12px] font-medium text-[#5B6478]">
+          Face markings will be unlocked after verification by a qualified dermatologist.
+        </p>
+      ) : (
+        <>
+          <div className="-mx-0.5 flex gap-[7px] overflow-x-auto px-0.5 pb-1 scrollbar-hide lg:flex-wrap lg:justify-center lg:overflow-visible">
+            {chips.map((chip) => {
+              const on = activeConcern === chip.id;
+              return (
+                <button
+                  key={chip.id}
+                  type="button"
+                  onClick={() => selectConcern(chip.id)}
+                  className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-[7px] text-[11px] font-semibold transition ${
+                    on
+                      ? "border-[#1E1B31] bg-[#1E1B31] text-white"
+                      : "border-transparent bg-white text-[#5B6478] ring-1 ring-[#E4E6F0]"
+                  }`}
+                >
+                  {chip.id !== "all" ? (
+                    <span className={`block h-1.5 w-1.5 rounded-full ${DOT[chip.color]}`} />
+                  ) : null}
+                  {chip.name}
+                  {chip.grade ? (
+                    <span className="text-[10px] font-bold opacity-75">
+                      {chip.grade}
+                    </span>
+                  ) : null}
+                </button>
+              );
+            })}
+          </div>
+          {/* one line on large screens, one under the other on phones */}
+          <div className="lg:flex lg:flex-wrap lg:items-center lg:justify-center lg:gap-x-3">
+            {cover ? (
+              <p className="px-1 pb-3 pt-1 text-[11px] font-medium text-[#8B93A4] lg:py-1 lg:text-center">
+                Watching{" "}
+                <span className="font-semibold text-[#1E1B31]">{watching}</span>
+                {phase === "live" ? ` · ${liveCount} live` : " · mapping"}
+              </p>
+            ) : null}
+            {note ? (
+              <p className="mx-auto mb-3 w-fit rounded-full bg-white px-3 py-1.5 text-center text-[11px] font-medium text-[#5B6478] ring-1 ring-[#E4E6F0] lg:mx-0 lg:mb-0 lg:py-1">
+                {note}
+              </p>
+            ) : null}
+          </div>
+        </>
+      )}
+    </>
+  );
+
   return (
-    <div ref={topRef} className="scroll-mt-[3.6rem] sm:scroll-mt-[4.15rem] md:scroll-mt-[4.5rem]">
+    <div ref={topRef} className="scroll-mt-[3.6rem] sm:scroll-mt-[4.15rem] md:scroll-mt-[4.5rem] lg:grid lg:grid-cols-2 lg:items-start">
+      <div className="contents lg:sticky lg:top-[4.5rem] lg:flex lg:h-[calc(100dvh-4.5rem)] lg:flex-col lg:self-start">
       <div
-        className="sticky top-[3.6rem] z-0 h-[calc(100dvh-3.6rem-5.85rem)] w-full sm:top-[4.15rem] sm:h-[calc(100dvh-4.15rem-5.85rem)] md:top-[4.5rem] md:h-[calc(100dvh-4.5rem)]"
+        className="sticky top-[3.6rem] z-0 h-[calc(100dvh-3.6rem-5.85rem)] w-full sm:top-[4.15rem] sm:h-[calc(100dvh-4.15rem-5.85rem)] md:top-[4.5rem] md:h-[calc(100dvh-4.5rem)] lg:static lg:h-auto lg:min-h-0 lg:flex-1"
       >
         <div
           ref={stageRef}
@@ -431,7 +523,7 @@ export function FaceMapSection({
                   toolbar ? "pt-12" : "pt-3"
                 }`}
               >
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-black/40 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-white">
+                <span className={`inline-flex items-center gap-1.5 rounded-full bg-black/40 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-white ${locked ? "invisible" : ""}`}>
                   <span
                     className={`h-1.5 w-1.5 rounded-full ${
                       phase === "live"
@@ -457,7 +549,7 @@ export function FaceMapSection({
                 </span>
               ) : null}
               <div className={`absolute inset-x-0 bottom-0 px-3.5 pb-8 pt-10 transition-opacity duration-500 ${zoomed ? "opacity-0" : ""}`}>
-                <div className="flex items-center gap-3">
+                <div className={`flex items-center gap-3 ${locked ? "hidden" : ""}`}>
                   <ReportGradeRing
                     grade={cover.grade}
                     position={cover.position}
@@ -543,7 +635,7 @@ export function FaceMapSection({
           ) : null}
 
           <div
-            className="pointer-events-none absolute inset-x-0 bottom-2 z-[4] flex justify-center"
+            className="pointer-events-none absolute inset-x-0 bottom-2 z-[4] flex justify-center lg:hidden"
             aria-hidden
           >
             <span className="h-1 w-10 rounded-full bg-white/50" />
@@ -551,70 +643,13 @@ export function FaceMapSection({
         </div>
       </div>
 
-      <div className="relative z-10 rounded-t-[28px] bg-[#FAF8F5] px-4 pb-24 pt-4 shadow-[0_-18px_40px_-20px_rgba(30,27,49,0.35)] md:pb-10">
-        <div className="mx-auto w-full max-w-[430px] sm:max-w-[460px]">
-          {multi ? (
-            <div className="-mx-0.5 mb-2.5 flex gap-2 overflow-x-auto px-0.5 pb-0.5 scrollbar-hide">
-              {photos.map((p, i) => {
-                const on = i === activeIndex;
-                return (
-                  <button
-                    key={`${p.poseId ?? p.label}-${i}`}
-                    type="button"
-                    onClick={() => selectIndex(i)}
-                    className={`relative h-[58px] w-[46px] shrink-0 overflow-hidden rounded-lg border-2 transition ${
-                      on
-                        ? "border-kai-navy ring-1 ring-kai-navy/30"
-                        : "border-transparent opacity-80"
-                    }`}
-                  >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={p.url}
-                      alt=""
-                      className="h-full w-full object-cover"
-                      draggable={false}
-                    />
-                  </button>
-                );
-              })}
-            </div>
-          ) : null}
+      <div className="hidden shrink-0 bg-[#FAF8F5] px-4 py-2 lg:block">{controls}</div>
+      </div>
 
-          <div className="-mx-0.5 flex gap-[7px] overflow-x-auto px-0.5 pb-1 scrollbar-hide">
-            {chips.map((chip) => {
-              const on = activeConcern === chip.id;
-              return (
-                <button
-                  key={chip.id}
-                  type="button"
-                  onClick={() => selectConcern(chip.id)}
-                  className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-[7px] text-[11px] font-semibold transition ${
-                    on
-                      ? "border-[#1E1B31] bg-[#1E1B31] text-white"
-                      : "border-transparent bg-white text-[#5B6478] ring-1 ring-[#E4E6F0]"
-                  }`}
-                >
-                  {chip.id !== "all" ? (
-                    <span className={`block h-1.5 w-1.5 rounded-full ${DOT[chip.color]}`} />
-                  ) : null}
-                  {chip.name}
-                  {chip.grade ? (
-                    <span className="text-[10px] font-bold opacity-75">
-                      {chip.grade}
-                    </span>
-                  ) : null}
-                </button>
-              );
-            })}
-          </div>
-          {cover ? (
-            <p className="px-1 pb-3 pt-1 text-[11px] font-medium text-[#8B93A4]">
-              Watching{" "}
-              <span className="font-semibold text-[#1E1B31]">{watching}</span>
-              {phase === "live" ? ` · ${liveCount} live` : " · mapping"}
-            </p>
-          ) : null}
+      <div className="relative z-10 rounded-t-[28px] bg-[#FAF8F5] px-4 pb-24 pt-4 shadow-[0_-18px_40px_-20px_rgba(30,27,49,0.35)] md:pb-10 lg:min-h-[calc(100dvh-4.5rem)] lg:rounded-none lg:px-8 lg:pt-6 lg:shadow-none">
+        <div className="mx-auto w-full max-w-[430px] sm:max-w-[460px] lg:max-w-[620px]">
+          {/* Under the report on phones; on large screens they sit with the photo. */}
+          <div className="lg:hidden">{controls}</div>
 
           {children ? (
             <div className="flex flex-col gap-3">{children}</div>

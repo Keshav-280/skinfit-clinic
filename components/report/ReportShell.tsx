@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode, Ref } from "react";
+import { useEffect, type ReactNode, type Ref } from "react";
 
 type ReportShellProps = {
   children: ReactNode;
@@ -8,6 +8,17 @@ type ReportShellProps = {
 };
 
 export function ReportShell({ children, reportRef }: ReportShellProps) {
+  // The full-width backdrop is as wide as the window including its scrollbar, which made the
+  // page slide sideways on computers. Clip that while a report is open.
+  useEffect(() => {
+    const root = document.documentElement;
+    const before = root.style.overflowX;
+    root.style.overflowX = "clip";
+    return () => {
+      root.style.overflowX = before;
+    };
+  }, []);
+
   return (
     <div
       ref={reportRef}

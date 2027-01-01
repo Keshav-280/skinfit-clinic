@@ -307,7 +307,8 @@ export default async function KaiScanReportPage({
     const paramRows = buildKaiReportParamRowsFromRag(resolved.resolvedRagParamValues);
     const gradeInfo = scoreToGrade(metrics.overall_score);
     const topConcern = pickTopConcernName(paramRows);
-    const annotatedByPose = annotatedPhotosForScan(row.scores);
+    const locked = !isStaffScored(row.scores);
+    const annotatedByPose = locked ? null : annotatedPhotosForScan(row.scores);
     const scanImages = galleryImages(row.id, faceCaptureImages, annotatedByPose);
 
     const cachedInitial = readKaiReportSnapshot(row.scores, { allowStale: true });
@@ -363,6 +364,7 @@ export default async function KaiScanReportPage({
         aiPending={!llm}
         skinType={frozen ? frozen.skinType : skinTypeCode(paramRows.find((r) => r.key === "acne_scars")?.score100, user.age)}
         scanId={row.id}
+        locked={locked}
         grade={grade}
         headline={headline}
         scanDateLabel={format(row.createdAt, "dd MMM yyyy")}
@@ -374,14 +376,14 @@ export default async function KaiScanReportPage({
         actions={actions}
         parameters={parameters}
         scanImages={scanImages}
-        zoomMarks={readZoomMarks(row.scores)}
-        detectionRegions={parseScanDetectionRegions(row.scores)}
-        detectionRegionsByPose={parseScanDetectionRegionsByPose(row.scores)}
-        wrinkleLines={parseScanWrinkleLines(row.scores)}
-        wrinkleMaskUrl={parseScanWrinkleMaskDataUri(row.scores) ?? null}
+        zoomMarks={locked ? null : readZoomMarks(row.scores)}
+        detectionRegions={locked ? [] : parseScanDetectionRegions(row.scores)}
+        detectionRegionsByPose={locked ? undefined : parseScanDetectionRegionsByPose(row.scores)}
+        wrinkleLines={locked ? [] : parseScanWrinkleLines(row.scores)}
+        wrinkleMaskUrl={locked ? null : parseScanWrinkleMaskDataUri(row.scores) ?? null}
         bakedSpotAnnotations={Boolean(annotatedByPose)}
         maskExportVersion={parseMaskExportVersion(row.scores) ?? null}
-        proxyRegions={faceMapProxyRegions(
+        proxyRegions={locked ? [] : faceMapProxyRegions(
           row.scores,
           metrics.clinical_scores,
           {
@@ -538,7 +540,8 @@ export default async function KaiScanReportPage({
         escalate: Boolean(llm?.escalate),
       });
 
-  const annotatedByPose = annotatedPhotosForScan(row.scores);
+  const locked = !isStaffScored(row.scores);
+  const annotatedByPose = locked ? null : annotatedPhotosForScan(row.scores);
   const currentImages = galleryImages(row.id, faceCaptureImages, annotatedByPose);
   const prevFace =
     ("faceCaptureImages" in previous ? previous.faceCaptureImages : null) as
@@ -571,6 +574,7 @@ export default async function KaiScanReportPage({
     <UpdateKaiScanReport
       skinType={frozen ? frozen.skinType : skinTypeCode(paramRows.find((r) => r.key === "acne_scars")?.score100, user.age)}
       scanId={row.id}
+      locked={locked}
       grade={score100}
       headline={headline}
       metaLeft={`Week ${weekNumber} · ${streak}-week streak`}
@@ -597,15 +601,15 @@ export default async function KaiScanReportPage({
           : {}),
       }}
       scanImages={currentImages}
-      zoomMarks={readZoomMarks(row.scores)}
-      detectionRegions={parseScanDetectionRegions(row.scores)}
-      detectionRegionsByPose={parseScanDetectionRegionsByPose(row.scores)}
-      wrinkleLines={parseScanWrinkleLines(row.scores)}
-      wrinkleMaskUrl={parseScanWrinkleMaskDataUri(row.scores) ?? null}
-      spotAnnotatedUrl={parseScanSpotAnnotatedUrl(row.scores) ?? null}
+      zoomMarks={locked ? null : readZoomMarks(row.scores)}
+      detectionRegions={locked ? [] : parseScanDetectionRegions(row.scores)}
+      detectionRegionsByPose={locked ? undefined : parseScanDetectionRegionsByPose(row.scores)}
+      wrinkleLines={locked ? [] : parseScanWrinkleLines(row.scores)}
+      wrinkleMaskUrl={locked ? null : parseScanWrinkleMaskDataUri(row.scores) ?? null}
+      spotAnnotatedUrl={locked ? null : parseScanSpotAnnotatedUrl(row.scores) ?? null}
       bakedSpotAnnotations={Boolean(annotatedByPose)}
       maskExportVersion={parseMaskExportVersion(row.scores) ?? null}
-      proxyRegions={faceMapProxyRegions(row.scores, metrics.clinical_scores, {
+      proxyRegions={locked ? [] : faceMapProxyRegions(row.scores, metrics.clinical_scores, {
         hydration: metrics.hydration,
         texture: metrics.texture,
       })}

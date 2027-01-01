@@ -162,7 +162,7 @@ describe("founder's wording and weekly goals", () => {
 
 describe("locked sections", () => {
   it("every other section stays, with the one line", () => {
-    expect(FIRST_LOOK_LOCKED_SECTIONS.length).toBeGreaterThanOrEqual(6);
+    expect(FIRST_LOOK_LOCKED_SECTIONS.length).toBeGreaterThanOrEqual(5);
     expect(FIRST_LOOK_LOCKED_LINE).toBe(
       "This section will be unlocked after a detailed review by the dermatologist at the clinic."
     );

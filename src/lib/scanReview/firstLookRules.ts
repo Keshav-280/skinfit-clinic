@@ -17,8 +17,6 @@ export const FIRST_LOOK_LOCKED_SECTIONS = [
   "Face map and marked areas",
   "What changed since your last scan",
   "What may be behind it",
-  "Your week",
-  "Focus next week",
   "Your next step",
 ] as const;
 
