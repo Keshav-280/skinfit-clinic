@@ -3,6 +3,7 @@
 The live model and its files are not touched. Numbers per crop are kept in /tmp so a second run resumes."""
 
 import base64
+import contextlib
 import io
 import json
 import os
@@ -122,6 +123,45 @@ def current_grades(scores, y, people):
     return said
 
 
+def final_layer(x, y, people):
+    """The layer to use from now on, learned from every photo. Smoothing and cut-offs are chosen on
+    guesses for people left out, as in the comparison."""
+    fold, best = folds_for(people), None
+    for lam in LAMBDAS:
+        guess = np.zeros(len(y))
+        for j in range(5):
+            if (fold == j).any():
+                guess[fold == j] = ridge(x[fold != j], y[fold != j], x[fold == j], lam)
+        cuts = fit_cuts(guess.tolist(), y.astype(int).tolist())
+        error = sum(abs(grade_for(s, cuts) - t) for s, t in zip(guess, y))
+        if best is None or error < best[0]:
+            best = (error, lam, cuts)
+    mu, sd = x.mean(0), x.std(0) + 1e-6
+    a = (x - mu) / sd / np.sqrt(x.shape[1])
+    w = a.T @ np.linalg.solve(a @ a.T + np.eye(len(a)) * best[1] / 100, y - y.mean())
+    short = lambda v: [float(f"{n:.7g}") for n in v]
+    return {"mu": short(mu), "sd": short(sd), "w": short(w), "bias": float(y.mean()), "cuts": [max(-1e9, min(1e9, c)) for c in best[2]]}
+
+
+def layers(rows, cache):
+    """What the web app needs: one layer per concern, and for each graded photo the grade it got from
+    a layer that had not seen that person, so comparisons are not flattering."""
+    out = {"concerns": {}, "unseen": {}}
+    for concern, (head, areas) in PLAN.items():
+        if concern == "acne":  # the current model does this as well as the crops
+            continue
+        use = [r for r in rows if r["marks"].get(concern) in ("A", "B", "C", "D")]
+        if len(use) < 50:
+            continue
+        y = np.array(["ABCD".index(r["marks"][concern]) for r in use], dtype=float)
+        people = [r["person"] for r in use]
+        x = np.stack([features(cache, r["id"], head, areas) for r in use]).astype(np.float64)
+        out["concerns"][concern] = {"head": head, "areas": areas, **final_layer(x, y, people)}
+        for r, g in zip(use, new_grades(x, y, people)):
+            out["unseen"].setdefault(r["id"], {})[concern] = int(g)
+    return out
+
+
 def load_model():
     sys.path.insert(0, os.environ.get("AREA_MODEL_DIR", "/tmp/face_analysis"))
     import torch
@@ -197,7 +237,12 @@ def main():
         print(f"{i}/{len(todo)}  {time.time() - started:.0f} s", file=sys.stderr, flush=True)
         if i % 10 == 0 or i == len(todo):
             np.savez(CACHE, **cache)
-    report(rows, cache)
+    if os.environ.get("AREA_SAVE"):
+        with contextlib.redirect_stdout(sys.stderr):
+            report(rows, cache)
+        print(json.dumps(layers(rows, cache)))
+    else:
+        report(rows, cache)
 
 
 if __name__ == "__main__":

@@ -45,13 +45,14 @@ const tabs=()=>"<p>"+tab(view==="set","view","set","Photo set")+tab(view==="scan
 const agreeRows=(list)=>list.map((a)=>"<tr><td>"+a.label+"</td><td>"+a.photos+"</td><td>"+pct(a.same,a.photos)+"</td><td>"+pct(a.withinOne,a.photos)+"</td><td>"+(a.severe?a.severeMissed+" of "+a.severe:"-")+"</td></tr>").join("");
 function instantCard(s){
   const about=[s.age?"Age "+s.age:"No age",s.concerns.length?"Chose: "+s.concerns.join(", "):"No concern chosen",s.severity||""].filter(Boolean).join(". ");
-  const head="<b>"+esc(s.name)+"</b><p>"+new Date(s.at).toLocaleString("en-IN",{timeZone:"Asia/Kolkata",dateStyle:"medium",timeStyle:"short"})+"</p><p>"+esc(about)+"</p>"+(s.modelRead?"":'<p class="bad">The model could not read this photo, so these come from age and answers only.</p>');
+  const head="<b>"+esc(s.name)+"</b><p>"+new Date(s.at).toLocaleString("en-IN",{timeZone:"Asia/Kolkata",dateStyle:"medium",timeStyle:"short"})+"</p><p>"+esc(about)+"</p>"+(s.modelRead?"":'<p class="bad">The model could not read this photo, so these come from age and answers only.</p>')+(s.areasPending?"<p>The face areas are still being read. Press Instant grade again in a minute.</p>":"");
   const body="<table><tr><th></th><th>Instant</th><th>From</th></tr>"+D.concerns.map(([k,l])=>"<tr><td>"+l+'</td><td><span class="g">'+s.marks[k]+"</span></td><td>"+esc(s.from[k])+"</td></tr>").join("")+"</table>";
   return '<div class="card scan"><img loading="lazy" alt="Face photo" src="/api/ai-grades/photo?key='+encodeURIComponent(s.key)+'"><div>'+head+body+"</div></div>";
 }
 function drawInstant(){
   $("#top").innerHTML=tabs()+"<p>The first grade a patient could be shown at once. It uses our own model, their age and their answers. Nothing is sent outside.</p>"
     +(O.fitted.length?"":'<p class="bad">The model scores of the graded photos are missing, so the model is not used yet.</p>')
+    +(O.areas?"":'<p class="bad">The face-area layers have not been saved yet, so the simpler rules are used.</p>')
     +"<table><tr><th>Against your grades (photos only)</th><th>Photos</th><th>Same</th><th>Within one</th><th>Severe called mild</th></tr>"+agreeRows(O.agreement)+"</table>"
     +"<p>These figures are a little flattering, as the cut-offs were set on the same photos.</p>";
   $("#scans").innerHTML=O.items.map(instantCard).join("")||'<div class="card">No app scans yet.</div>';

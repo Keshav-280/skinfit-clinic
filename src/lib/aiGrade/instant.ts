@@ -1,3 +1,4 @@
+import type { AreaGrades } from "@/src/lib/aiGrade/area";
 import { CONCERNS, type Marks } from "@/src/lib/grading/rules";
 
 /**
@@ -94,7 +95,12 @@ const gradeFor = (score: number | null, cuts: Cuts | undefined) => (score === nu
 const within = (g: number, low: number, high: number) => Math.min(high, Math.max(low, g));
 const A = 0, B = 1, C = 2, D = 3;
 
-export function instantGrades(scores: Scores, fitted: Fitted, profile: Profile): Instant {
+/**
+ * `area` holds the grades read from close views of the face areas. Where there is one it replaces the
+ * stand-in rule, still kept away from D (and for scars and pigmentation from A), as there were too few
+ * hand grades at the ends to trust it there.
+ */
+export function instantGrades(scores: Scores, fitted: Fitted, profile: Profile, area: AreaGrades = {}): Instant {
   const concerns = profile.concerns ?? [];
   // the one severity answer is about the first concern chosen
   const saysStrong = (id: string) => concerns[0] === id && (profile.severity === "moderate" || profile.severity === "severe");
@@ -122,6 +128,13 @@ export function instantGrades(scores: Scores, fitted: Fitted, profile: Profile):
   grade.ageing = ageing;
 
   grade.scars = grade.acne[0] >= C && grade.acne[0] <= D ? [C, "acne grade"] : [B, "default"];
+
+  const views = "face areas";
+  if (area.pigmentation !== undefined && !saysStrong("pigmentation")) grade.pigmentation = [within(area.pigmentation, B, C), views];
+  if (area.under_eye !== undefined) grade.under_eye = [within(area.under_eye, A, C), views];
+  if (area.scars !== undefined) grade.scars = [within(area.scars, B, C), views];
+  if (area.ageing !== undefined)
+    grade.ageing = area.ageing === A && concerns.includes("ageing") ? [B, "their answer"] : [within(area.ageing, A, C), views];
 
   const marks: Marks = {}, from: Record<string, string> = {};
   for (const [key] of CONCERNS) {

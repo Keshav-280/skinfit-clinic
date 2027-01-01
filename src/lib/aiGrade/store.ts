@@ -1,6 +1,7 @@
 import "server-only";
 import { sql } from "drizzle-orm";
 import { db } from "@/src/db";
+import { areaGrades, type AreaGrades, type AreaModel, type CropNumbers } from "@/src/lib/aiGrade/area";
 import { fitCuts, instantGrades, modelOnly, modelScore, worstGap, type Fitted, type Scores } from "@/src/lib/aiGrade/instant";
 import { AI_RULES, agreement, readAnswer } from "@/src/lib/aiGrade/rules";
 import { getFaceAnalysisServiceSecret } from "@/src/lib/faceAnalysisEnv";
@@ -23,6 +24,8 @@ const STATEMENTS = [
     marks jsonb, note text NOT NULL DEFAULT '', model text NOT NULL DEFAULT '', error text NOT NULL DEFAULT '', tokens integer NOT NULL DEFAULT 0,
     staff jsonb, staff_by text NOT NULL DEFAULT '', updated_at timestamptz NOT NULL DEFAULT now())`,
   `CREATE TABLE IF NOT EXISTS ai_grade_settings (key text PRIMARY KEY, value text NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS grade_area_model (id serial PRIMARY KEY, model jsonb NOT NULL, trained_at timestamptz NOT NULL DEFAULT now())`,
+  `CREATE TABLE IF NOT EXISTS grade_area_scores (key text PRIMARY KEY, model_id integer NOT NULL, grades jsonb NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS grade_model_scores (photo_id text PRIMARY KEY, scores jsonb NOT NULL, scored_at timestamptz NOT NULL DEFAULT now())`,
 ];
 let ready: Promise<void> | null = null;
@@ -242,11 +245,11 @@ export async function saveStaff(key: string, marks: Marks, by: string): Promise<
 /* ---- instant grade: our own model and the patient's answers, no outside AI ---- */
 
 /** The hand grades of whoever graded the most photos, with the model's scores for the same photos. */
-async function handGraded(): Promise<Array<{ staff: Marks; scores: Scores }>> {
+async function handGraded(): Promise<Array<{ id: string; staff: Marks; scores: Scores }>> {
   await gradingState("visionai"); // makes sure the grading tables exist
-  const found = await rows(sql`SELECT m.marks, s.scores FROM grade_marks m JOIN grade_model_scores s ON s.photo_id = m.photo_id
+  const found = await rows(sql`SELECT m.photo_id, m.marks, s.scores FROM grade_marks m JOIN grade_model_scores s ON s.photo_id = m.photo_id
     WHERE m.grader = (SELECT grader FROM grade_marks WHERE grader <> 'visionai' AND grader NOT LIKE '%aireview' GROUP BY grader ORDER BY count(*) DESC LIMIT 1)`);
-  return found.map((r) => ({ staff: cleanMarks(r.marks), scores: r.scores as Scores }));
+  return found.map((r) => ({ id: String(r.photo_id), staff: cleanMarks(r.marks), scores: r.scores as Scores }));
 }
 
 function cutsFrom(graded: Array<{ staff: Marks; scores: Scores }>): Fitted {
@@ -279,6 +282,51 @@ async function scanScores(key: string, ref: string): Promise<Scores | null> {
   }
 }
 
+/* the newest trained layers for the face areas, if any have been saved */
+async function areaModel(): Promise<{ id: number; model: AreaModel } | null> {
+  const [r] = await rows(sql`SELECT id, model FROM grade_area_model ORDER BY id DESC LIMIT 1`);
+  return r ? { id: Number(r.id), model: r.model as AreaModel } : null;
+}
+
+async function post(url: string, init: RequestInit): Promise<Record<string, unknown>> {
+  const res = await fetch(url, { method: "POST", signal: AbortSignal.timeout(180_000), ...init });
+  if (!res.ok) throw new Error(url + " answered " + res.status);
+  return (await res.json()) as Record<string, unknown>;
+}
+
+/* cut the face areas out, have the model read them, apply our layers. Kept per scan and per training. */
+async function gradeAreas(key: string, trained: { id: number; model: AreaModel }): Promise<void> {
+  const finder = process.env.ACNE_DETECTOR_SERVICE_URL?.trim().replace(/\/$/, ""), reader = process.env.FACE_ANALYSIS_SERVICE_URL?.trim().replace(/\/$/, "");
+  const r = await scan(key);
+  const ref = r ? refsOf(r)[0] : undefined;
+  const photo = ref ? await bytes(ref, 1600) : null;
+  if (!finder || !reader || !photo) return;
+  const form = new FormData();
+  form.append("file", new File([new Uint8Array(photo)], "front.jpg", { type: "image/jpeg" }));
+  const finderKey = process.env.ACNE_DETECTOR_API_KEY?.trim(), readerKey = getFaceAnalysisServiceSecret();
+  const found = await post(finder + "/face_areas", { body: form, headers: finderKey ? { "X-API-Key": finderKey } : {} });
+  // without a face found the areas would be guesswork, so the simpler rules stay
+  const read = found.face_found
+    ? await post(reader + "/area_features", { body: JSON.stringify({ crops: found.crops }), headers: { "Content-Type": "application/json", ...(readerKey ? { "X-API-Key": readerKey } : {}) } })
+    : null;
+  const grades = read ? areaGrades(read.features as CropNumbers, trained.model) : {};
+  await rows(sql`INSERT INTO grade_area_scores (key, model_id, grades) VALUES (${key}, ${trained.id}, ${JSON.stringify(grades)}::jsonb)
+    ON CONFLICT (key) DO UPDATE SET model_id = EXCLUDED.model_id, grades = EXCLUDED.grades`);
+}
+
+let reading = false;
+/** Run after the page has answered: one scan at a time, as each takes some seconds. */
+export async function readAreas(keys: string[]): Promise<void> {
+  if (reading) return;
+  reading = true;
+  try {
+    const trained = await areaModel();
+    if (trained) for (const key of keys) await gradeAreas(key, trained).catch((e) => console.error("[instant grade]", key, e instanceof Error ? e.message : e));
+  } finally {
+    reading = false;
+  }
+}
+
 const RECENT = 10;
 /** The instant grade of the newest app scans, and how the same rules compare on the hand-graded photos. */
 export async function instantOverview() {
@@ -286,6 +334,10 @@ export async function instantOverview() {
   const fitted = cutsFrom(graded);
   const found = await rows(sql`SELECT x.key, x.at, x.captures, x.image, u.name, u.age, u.concerns, u.concern_severity
     FROM ${SCANS} JOIN users u ON u.id = x.user_id WHERE u.role = 'patient' ORDER BY x.at DESC LIMIT ${RECENT}`);
+  const trained = await areaModel();
+  const kept = trained ? await rows(sql`SELECT key, grades FROM grade_area_scores WHERE model_id = ${trained.id}`) : [];
+  const areaByKey = new Map(kept.map((k) => [String(k.key), k.grades as AreaGrades]));
+  const unseen = trained?.model.unseen ?? {};
   const items = [];
   for (const r of found) {
     const ref = refsOf(r)[0];
@@ -295,13 +347,15 @@ export async function instantOverview() {
       concerns: Array.isArray(r.concerns) ? (r.concerns as string[]) : [],
       severity: r.concern_severity ? String(r.concern_severity) : null,
     };
-    items.push({ key: String(r.key), name: String(r.name ?? ""), at: new Date(String(r.at)).toISOString(), modelRead: scores !== null, ...profile, ...instantGrades(scores ?? {}, fitted, profile) });
+    const area = areaByKey.get(String(r.key));
+    items.push({ key: String(r.key), name: String(r.name ?? ""), at: new Date(String(r.at)).toISOString(), modelRead: scores !== null, areasPending: Boolean(trained) && !area, ...profile, ...instantGrades(scores ?? {}, fitted, profile, area) });
   }
   // the graded photos have no age or answers, so this is the weakest form of the rules
   return {
     view: "instant" as const,
     fitted: Object.keys(fitted),
-    agreement: agreement(graded.map((g) => ({ marks: instantGrades(g.scores, fitted, {}).marks, staff: g.staff }))),
+    areas: Object.keys(trained?.model.concerns ?? {}).length,
+    agreement: agreement(graded.map((g) => ({ marks: instantGrades(g.scores, fitted, {}, unseen[g.id]).marks, staff: g.staff }))),
     items,
   };
 }
@@ -319,6 +373,7 @@ export async function compareOverview(page: number, gapsOnly: boolean) {
     LEFT JOIN users u ON u.id = s.user_id
     WHERE m.grader = (SELECT grader FROM grade_marks WHERE grader <> 'visionai' AND grader NOT LIKE '%aireview' GROUP BY grader ORDER BY count(*) DESC LIMIT 1)
     ORDER BY p.id`);
+  const unseen = (await areaModel())?.model.unseen ?? {};
   const all = found.map((r) => {
     const yours = cleanMarks(r.marks);
     const profile = {
@@ -326,7 +381,8 @@ export async function compareOverview(page: number, gapsOnly: boolean) {
       concerns: Array.isArray(r.concerns) ? (r.concerns as string[]) : [],
       severity: r.concern_severity ? String(r.concern_severity) : null,
     };
-    const shown = instantGrades(r.scores as Scores, fitted, profile).marks;
+    // for the graded photos, the area grades from layers that had not seen that person
+    const shown = instantGrades(r.scores as Scores, fitted, profile, unseen[String(r.id)]).marks;
     return { key: "g:" + String(r.id), yours, model: model(r.scores as Scores), shown, gap: worstGap(yours, shown) };
   });
   const list = gapsOnly ? all.filter((i) => i.gap >= 2) : all;

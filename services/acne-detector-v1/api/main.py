@@ -14,6 +14,7 @@ from fastapi.responses import FileResponse
 from ultralytics import YOLO
 
 from api.acne_analyzer import analyze_face, decode_image
+from api.face_areas import face_areas
 
 WEIGHTS_PATH = os.getenv("WEIGHTS_PATH", "best.pt")
 API_KEY = os.getenv("API_KEY", "")
@@ -54,6 +55,19 @@ def web_ui():
 @app.get("/health")
 def health():
     return {"status": "ok", "model_loaded": model is not None, "weights": WEIGHTS_PATH}
+
+
+@app.post("/face_areas")
+def areas(file: UploadFile = File(...), x_api_key: str | None = Header(default=None)):
+    if API_KEY and x_api_key != API_KEY:
+        raise HTTPException(status_code=401, detail="Invalid or missing X-API-Key")
+    data = file.file.read()
+    if len(data) > 20 * 1024 * 1024:
+        raise HTTPException(status_code=400, detail="Image too large (max 20MB)")
+    try:
+        return face_areas(decode_image(data))
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e)) from e
 
 
 @app.post("/analyze")

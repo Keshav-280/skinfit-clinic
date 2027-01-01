@@ -1,5 +1,5 @@
 import { after, NextResponse } from "next/server";
-import { compareOverview, gradeScan, instantOverview, overview, saveStaff, setAuto, setPhotoSet, sweep, ungraded } from "@/src/lib/aiGrade/store";
+import { compareOverview, gradeScan, instantOverview, overview, readAreas, saveStaff, setAuto, setPhotoSet, sweep, ungraded } from "@/src/lib/aiGrade/store";
 import { crmGuard, noStore, staffName } from "@/src/lib/crm/guard";
 import { cleanMarks } from "@/src/lib/grading/rules";
 
@@ -10,7 +10,12 @@ export async function GET(request: Request) {
   if (g instanceof NextResponse) return g;
   const q = new URL(request.url).searchParams;
   if (q.get("view") === "compare") return NextResponse.json(await compareOverview(Number(q.get("page")) || 0, q.get("gaps") === "1"), { headers: noStore });
-  if (q.get("view") === "instant") return NextResponse.json(await instantOverview(), { headers: noStore });
+  if (q.get("view") === "instant") {
+    const data = await instantOverview();
+    const pending = data.items.filter((i) => i.areasPending).map((i) => i.key);
+    if (pending.length) after(() => readAreas(pending).catch((e) => console.error("[instant grade]", e)));
+    return NextResponse.json(data, { headers: noStore });
+  }
   return NextResponse.json(await overview(q.get("view") === "scans" ? "scans" : "set", q.get("done") === "1"), { headers: noStore });
 }
 
