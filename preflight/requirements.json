@@ -2046,8 +2046,8 @@
         },
         {
           "type": "present",
-          "file": "app/dashboard/scans/[scanId]/report/page.tsx",
-          "pattern": "ClinicReviewNote"
+          "file": "components/report/FaceMapSection.tsx",
+          "pattern": "ClinicReviewBadge"
         },
         {
           "type": "present",

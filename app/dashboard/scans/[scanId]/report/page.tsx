@@ -1,6 +1,6 @@
+import { readStaffReview } from "@/src/lib/staffReview/model";
 import { isStaffScored } from "@/src/lib/staffReview/model";
 import { reportLocked } from "@/src/lib/report/reportLock";
-import { ClinicReviewNote } from "@/components/report/ClinicReviewNote";
 import { comparableScanCondition } from "@/src/lib/staffReview/sql";
 import { notFound, redirect } from "next/navigation";
 import { and, asc, desc, eq, lt } from "drizzle-orm";
@@ -360,8 +360,8 @@ export default async function KaiScanReportPage({
 
     return (
       <>
-      <ClinicReviewNote scores={row.scores} />
       <InitialKaiScanReport
+        review={readStaffReview(row.scores)}
         aiPending={!llm}
         skinType={frozen ? frozen.skinType : skinTypeCode(paramRows.find((r) => r.key === "acne_scars")?.score100, user.age)}
         scanId={row.id}
@@ -571,8 +571,8 @@ export default async function KaiScanReportPage({
 
   return (
     <>
-    <ClinicReviewNote scores={row.scores} />
     <UpdateKaiScanReport
+      review={readStaffReview(row.scores)}
       skinType={frozen ? frozen.skinType : skinTypeCode(paramRows.find((r) => r.key === "acne_scars")?.score100, user.age)}
       scanId={row.id}
       locked={locked}

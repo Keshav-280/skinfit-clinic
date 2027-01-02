@@ -14,6 +14,7 @@ import type { KaiReportParamRow } from "@/src/lib/kaiReportMapping";
 import { ReportShell } from "./ReportShell";
 import { ReportAutoRefresh } from "./ReportAutoRefresh";
 import { FaceMapSection } from "./FaceMapSection";
+import { ClinicReviewNote } from "./ClinicReviewNote";
 import type { ZoomMarks } from "@/src/lib/report/markZoom";
 import { ParameterTiles } from "./ParameterTiles";
 import { TakeawayCard } from "./TakeawayCard";
@@ -38,6 +39,8 @@ export type InitialKaiScanReportProps = {
   scanId: number;
   /** No staff review yet: markings, scores and comparisons stay closed. */
   locked?: boolean;
+  /** Set once the clinic has scored this scan. */
+  review?: { note: string } | null;
   grade: string;
   headline: string;
   scanDateLabel: string;
@@ -68,6 +71,7 @@ export type InitialKaiScanReportProps = {
 export function InitialKaiScanReport({
   scanId,
   locked = false,
+  review,
   grade,
   headline,
   scanDateLabel,
@@ -196,6 +200,7 @@ export function InitialKaiScanReport({
           meta: { left: "Baseline scan", right: scanDateLabel },
         }}
         locked={locked}
+        reviewed={Boolean(review)}
         note={locked ? undefined : "Scores are out of 100. 100 is the best and 1 is the lowest."}
         toolbar={
           <Link
@@ -207,6 +212,7 @@ export function InitialKaiScanReport({
           </Link>
         }
       >
+        {review?.note ? <ClinicReviewNote note={review.note} /> : null}
         {skinType ? <SkinTypeCard skinType={skinType} /> : null}
         {locked ? <LockedSection title="Your skin scores" /> : <SkinScoresCard parameters={parameters} />}
 

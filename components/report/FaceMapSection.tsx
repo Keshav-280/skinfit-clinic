@@ -21,6 +21,7 @@ import type {
 import type { KaiGradeTone } from "@/src/lib/kaiReportMapping";
 import { ReportGradeRing } from "./ReportGradeRing";
 import { ZoomStage } from "./ZoomStage";
+import { ClinicReviewBadge } from "./ClinicReviewNote";
 import { areaOfConcern, bestPhotoFor, marksOn, type ZoomMarks } from "@/src/lib/report/markZoom";
 
 export type FaceMapChip = {
@@ -65,6 +66,8 @@ type FaceMapSectionProps = {
   toolbar?: ReactNode;
   /** Not yet verified by the clinic: photos only, no markings, grade or markers. */
   locked?: boolean;
+  /** The clinic has scored this scan: says so on the photo. */
+  reviewed?: boolean;
   /** One short line under the markers. */
   note?: string;
   /** Report body - scrolls up over the sticky face. */
@@ -136,6 +139,7 @@ export function FaceMapSection({
   onConcernChange,
   toolbar,
   locked = false,
+  reviewed = false,
   note,
   children,
 }: FaceMapSectionProps) {
@@ -549,6 +553,7 @@ export function FaceMapSection({
                 </span>
               ) : null}
               <div className={`absolute inset-x-0 bottom-0 px-3.5 pb-8 pt-10 transition-opacity duration-500 ${zoomed ? "opacity-0" : ""}`}>
+                {reviewed ? <ClinicReviewBadge /> : null}
                 <div className={`flex items-center gap-3 ${locked ? "hidden" : ""}`}>
                   <ReportGradeRing
                     grade={cover.grade}
