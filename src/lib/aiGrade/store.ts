@@ -12,6 +12,7 @@ import { getStorage } from "@/src/lib/infra";
 import { storageRelativePathFromRef } from "@/src/lib/publicFileUrl";
 import { ensureScanReviewSchema } from "@/src/lib/scanReview/hold";
 import { bufferToPreviewJpegBuffer } from "@/src/lib/scanImagePreview";
+import { firstLookGlance, isFirstLookText } from "@/src/lib/scanReview/firstLookRules";
 
 /**
  * Trial of A to D grading by a vision AI, on app scans and on the photo set collected for grading.
@@ -338,6 +339,9 @@ export async function instantOverview() {
   const kept = trained ? await rows(sql`SELECT key, grades FROM grade_area_scores WHERE model_id = ${trained.id}`) : [];
   const areaByKey = new Map(kept.map((k) => [String(k.key), k.grades as AreaGrades]));
   const unseen = trained?.model.unseen ?? {};
+  // the At a glance text the patient saw on their first look, where the scan has one
+  const looks = await rows(sql`SELECT 'r:' || id AS key, first_look FROM scan_reviews WHERE first_look IS NOT NULL`);
+  const glanceByKey = new Map(looks.map((l) => [String(l.key), isFirstLookText(l.first_look) ? firstLookGlance(l.first_look) : null]));
   const items = [];
   for (const r of found) {
     const ref = refsOf(r)[0];
@@ -348,7 +352,7 @@ export async function instantOverview() {
       severity: r.concern_severity ? String(r.concern_severity) : null,
     };
     const area = areaByKey.get(String(r.key));
-    items.push({ key: String(r.key), name: String(r.name ?? ""), at: new Date(String(r.at)).toISOString(), modelRead: scores !== null, areasPending: Boolean(trained) && !area, ...profile, ...instantGrades(scores ?? {}, fitted, profile, area) });
+    items.push({ key: String(r.key), name: String(r.name ?? ""), at: new Date(String(r.at)).toISOString(), modelRead: scores !== null, areasPending: Boolean(trained) && !area, glance: glanceByKey.get(String(r.key)) ?? null, ...profile, ...instantGrades(scores ?? {}, fitted, profile, area) });
   }
   // the graded photos have no age or answers, so this is the weakest form of the rules
   return {

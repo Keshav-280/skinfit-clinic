@@ -47,7 +47,8 @@ function instantCard(s){
   const about=[s.age?"Age "+s.age:"No age",s.concerns.length?"Chose: "+s.concerns.join(", "):"No concern chosen",s.severity||""].filter(Boolean).join(". ");
   const head="<b>"+esc(s.name)+"</b><p>"+new Date(s.at).toLocaleString("en-IN",{timeZone:"Asia/Kolkata",dateStyle:"medium",timeStyle:"short"})+"</p><p>"+esc(about)+"</p>"+(s.modelRead?"":'<p class="bad">The model could not read this photo, so these come from age and answers only.</p>')+(s.areasPending?"<p>The face areas are still being read. Press Instant grade again in a minute.</p>":"");
   const body="<table><tr><th></th><th>Instant</th><th>From</th></tr>"+D.concerns.map(([k,l])=>"<tr><td>"+l+'</td><td><span class="g">'+s.marks[k]+"</span></td><td>"+esc(s.from[k])+"</td></tr>").join("")+"</table>";
-  return '<div class="card scan"><img loading="lazy" alt="Face photo" src="/api/ai-grades/photo?key='+encodeURIComponent(s.key)+'"><div>'+head+body+"</div></div>";
+  const glance=s.glance?"<h3>At a glance</h3>"+(s.glance.intro?"<p>"+esc(s.glance.intro)+"</p>":"")+s.glance.lines.map((l)=>"<p><b>"+esc(l.label)+"</b><br>"+esc(l.text).replace(/\\n/g,"<br>")+"</p>").join(""):"<p>No At a glance text is saved for this scan.</p>";
+  return '<div class="card scan"><img loading="lazy" alt="Face photo" src="/api/ai-grades/photo?key='+encodeURIComponent(s.key)+'"><div>'+head+body+glance+"</div></div>";
 }
 function drawInstant(){
   $("#top").innerHTML=tabs()+"<p>The first grade a patient could be shown at once. It uses our own model, their age and their answers. Nothing is sent outside.</p>"
