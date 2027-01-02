@@ -59,8 +59,8 @@ export const SKIN_TYPE_WRINKLED_FROM_AGE = 35;
 export type SkinTypeCode = { code: string; words: string[] };
 
 /**
- * The clinic's rule: Oily when acne marks score low, else Moderate; always Resistant and
- * Pigmented; Tight below 35, Wrinkled from 35. Nothing without an age and an acne mark score.
+ * The clinic's rule: Oily when acne marks score low, else Combinational; always Sensitive and
+ * Tan; Non-wrinkled below 35, Wrinkled from 35. Nothing without an age and an acne mark score.
  */
 export function skinTypeCode(acneScarScore: unknown, age: unknown): SkinTypeCode | null {
   if (typeof acneScarScore !== "number" || !Number.isFinite(acneScarScore)) return null;
@@ -68,7 +68,23 @@ export function skinTypeCode(acneScarScore: unknown, age: unknown): SkinTypeCode
   const oily = acneScarScore < SKIN_TYPE_SCARS_BELOW;
   const wrinkled = age >= SKIN_TYPE_WRINKLED_FROM_AGE;
   return {
-    code: `${oily ? "O" : "M"}RP${wrinkled ? "W" : "T"}`,
-    words: [oily ? "Oily" : "Moderate", "Resistant", "Pigmented", wrinkled ? "Wrinkled" : "Tight"],
+    code: `${oily ? "O" : "C"}ST${wrinkled ? "W" : "N"}`,
+    words: [oily ? "Oily" : "Combinational", "Sensitive", "Tan", wrinkled ? "Wrinkled" : "Non-wrinkled"],
+  };
+}
+
+/* reports saved before 2 January 2027 hold the earlier names */
+const RENAMED: Record<string, [string, string]> = {
+  Moderate: ["C", "Combinational"],
+  Resistant: ["S", "Sensitive"],
+  Pigmented: ["T", "Tan"],
+  Tight: ["N", "Non-wrinkled"],
+};
+
+/** A skin type, saved or new, under the current names. */
+export function currentSkinType(t: SkinTypeCode): SkinTypeCode {
+  return {
+    code: t.words.map((w, i) => RENAMED[w]?.[0] ?? t.code[i]).join(""),
+    words: t.words.map((w) => RENAMED[w]?.[1] ?? w),
   };
 }

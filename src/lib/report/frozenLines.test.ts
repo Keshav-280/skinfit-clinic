@@ -17,14 +17,14 @@ describe("frozen report lines", () => {
     const frozen = computeFrozenLines({ llm, scores, concern: "acne", age: 30, acneScarScore: 40 })!;
     expect(frozen.glance?.lines.find((l) => l.label === "Skin Care Cautions")?.text).toMatch(/pimples|cleanser/i);
     expect(frozen.glance?.lines.some((l) => l.label === "Your Priorities")).toBe(false);
-    expect(frozen.skinType?.code).toBe("ORPT");
+    expect(frozen.skinType?.code).toBe("OSTN");
     // Saved with the report, so a later change of age or concern is read from the saved copy.
     const saved = { kaiReportSnapshot: { kind: "initial", generatedAt: "2026-12-17", aiUnavailable: false, report: {}, scoreScale: 100, comparison: "last_scan_only", frozen } };
     const read = readKaiReportSnapshot(saved)!;
     expect(read.frozen).toEqual(frozen);
     const later = computeFrozenLines({ llm, scores, concern: "dark spots", age: 40, acneScarScore: 40 })!;
-    expect(later.skinType?.code).toBe("ORPW");
-    expect(read.frozen?.skinType?.code).toBe("ORPT");
+    expect(later.skinType?.code).toBe("OSTW");
+    expect(read.frozen?.skinType?.code).toBe("OSTN");
   });
 
   it("are absent on a report saved before this change", () => {

@@ -1,5 +1,5 @@
 import type { KaiReportParamRow } from "@/src/lib/kaiReportMapping";
-import type { SkinTypeCode } from "@/src/lib/report/priorities";
+import { currentSkinType, type SkinTypeCode } from "@/src/lib/report/priorities";
 import { REPORT_CARD, REPORT_PILL } from "./reportCopy";
 
 const ORDER = ["active_acne", "acne_scars", "pigmentation", "under_eye", "wrinkles", "sagging_volume"];
@@ -27,7 +27,8 @@ export function SkinScoresCard({ parameters }: { parameters: KaiReportParamRow[]
 }
 
 /** The clinic's four-letter skin type. */
-export function SkinTypeCard({ skinType }: { skinType: SkinTypeCode }) {
+export function SkinTypeCard({ skinType: saved }: { skinType: SkinTypeCode }) {
+  const skinType = currentSkinType(saved);
   return (
     <section className={`${REPORT_CARD} px-3.5 py-3`}>
       <span className={REPORT_PILL}>Your skin type</span>

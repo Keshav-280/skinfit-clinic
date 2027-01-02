@@ -2,6 +2,7 @@
  * Designed A4 PDF for the kAI Initial / Update scan reports.
  * Built from the report data with real text (not a screenshot of the web page).
  */
+import { currentSkinType } from "@/src/lib/report/priorities";
 import { glanceLines } from "@/src/lib/report/goodToKnow";
 import type { jsPDF } from "jspdf";
 import type { KaiGradeTone, KaiReportParamRow } from "@/src/lib/kaiReportMapping";
@@ -769,7 +770,8 @@ export async function buildKaiReportPdf(
 
   if (data.skinType) {
     d.section("Your skin type", 12);
-    drawCard(d, `${data.skinType.code}: ${data.skinType.words.join(", ")}`, 11);
+    const type = currentSkinType(data.skinType);
+    drawCard(d, `${type.code}: ${type.words.join(", ")}`, 11);
   }
   d.section(
     `${data.kind === "initial" ? "Your baseline scores" : "Your scores today"} (100 is the best, 1 is the lowest)`

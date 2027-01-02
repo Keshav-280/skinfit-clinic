@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { concernArea, pickPriorities, priorityLines, skinTypeCode } from "@/src/lib/report/priorities";
+import { concernArea, currentSkinType, pickPriorities, priorityLines, skinTypeCode } from "@/src/lib/report/priorities";
 
 const scores = { active_acne: 40, acne_scar: 70, pigmentation: 45, under_eye: 80, wrinkles: 85, sagging_volume: 75 };
 
@@ -25,9 +25,18 @@ describe("priorities", () => {
 
 describe("skin type code", () => {
   it("follows the clinic's four-letter rule", () => {
-    expect(skinTypeCode(30, 24)?.code).toBe("ORPT");
-    expect(skinTypeCode(70, 35)?.code).toBe("MRPW");
+    expect(skinTypeCode(30, 24)?.code).toBe("OSTN");
+    expect(skinTypeCode(70, 35)?.code).toBe("CSTW");
     expect(skinTypeCode(70, null)).toBeNull();
     expect(skinTypeCode(undefined, 24)).toBeNull();
+  });
+});
+
+describe("currentSkinType", () => {
+  it("renames a skin type saved under the earlier names", () => {
+    expect(currentSkinType({ code: "MRPT", words: ["Moderate", "Resistant", "Pigmented", "Tight"] })).toEqual({
+      code: "CSTN",
+      words: ["Combinational", "Sensitive", "Tan", "Non-wrinkled"],
+    });
   });
 });
