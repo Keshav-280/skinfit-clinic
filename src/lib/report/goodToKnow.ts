@@ -28,9 +28,10 @@ type Line = { label: string; text: string };
 
 /** The glance lines as they are shown on screen and in the PDF. */
 export function glanceLines(lines: Line[]): Line[] {
+  const already = lines.some((l) => l.label === "Good to Know");
   return lines.flatMap((l) => {
     const shown = { label: l.label, text: oneKeyArea(l.text) };
-    const about = l.label === "Areas to Improve" ? goodToKnow(l.text) : "";
+    const about = !already && l.label === "Areas to Improve" ? goodToKnow(l.text) : "";
     return about ? [shown, { label: "Good to Know", text: about }] : [shown];
   });
 }

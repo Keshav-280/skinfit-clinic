@@ -12,7 +12,7 @@ import { getStorage } from "@/src/lib/infra";
 import { storageRelativePathFromRef } from "@/src/lib/publicFileUrl";
 import { ensureScanReviewSchema } from "@/src/lib/scanReview/hold";
 import { bufferToPreviewJpegBuffer } from "@/src/lib/scanImagePreview";
-import { firstLookGlance, isFirstLookText } from "@/src/lib/scanReview/firstLookRules";
+import { gradeGlance } from "@/src/lib/report/glanceLibrary";
 
 /**
  * Trial of A to D grading by a vision AI, on app scans and on the photo set collected for grading.
@@ -344,15 +344,12 @@ const RECENT = 10;
 export async function instantOverview() {
   const graded = await handGraded();
   const fitted = cutsFrom(graded);
-  const found = await rows(sql`SELECT x.key, x.at, x.captures, x.image, u.name, u.age, u.concerns, u.concern_severity
+  const found = await rows(sql`SELECT x.key, x.at, x.captures, x.image, u.name, u.age, u.concerns, u.concern_severity, u.primary_concern
     FROM ${SCANS} JOIN users u ON u.id = x.user_id WHERE u.role = 'patient' ORDER BY x.at DESC LIMIT ${RECENT}`);
   const trained = await areaModel();
   const kept = trained ? await rows(sql`SELECT key, grades FROM grade_area_scores WHERE model_id = ${trained.id}`) : [];
   const areaByKey = new Map(kept.map((k) => [String(k.key), k.grades as AreaGrades]));
   const unseen = trained?.model.unseen ?? {};
-  // the At a glance text the patient saw on their first look, where the scan has one
-  const looks = await rows(sql`SELECT 'r:' || id AS key, first_look FROM scan_reviews WHERE first_look IS NOT NULL`);
-  const glanceByKey = new Map(looks.map((l) => [String(l.key), isFirstLookText(l.first_look) ? firstLookGlance(l.first_look) : null]));
   // only what is already worked out: the model is far too slow to run while the page waits
   const read = await rows(sql`SELECT photo_id, scores FROM grade_model_scores WHERE photo_id LIKE 'r:%' OR photo_id LIKE 's:%'`);
   const scoresByKey = new Map(read.map((k) => [String(k.photo_id), k.scores as Scores]));
@@ -365,7 +362,10 @@ export async function instantOverview() {
       severity: r.concern_severity ? String(r.concern_severity) : null,
     };
     const area = areaByKey.get(String(r.key));
-    items.push({ key: String(r.key), name: String(r.name ?? ""), at: new Date(String(r.at)).toISOString(), modelRead: scores !== null, pending: !tried.has(String(r.key)) && (scores === null || (Boolean(trained) && !area)), glance: glanceByKey.get(String(r.key)) ?? null, ...profile, ...instantGrades(scores ?? {}, fitted, profile, area) });
+    const instant = instantGrades(scores ?? {}, fitted, profile, area);
+    // At a glance as the first look writes it from these grades
+    const glance = gradeGlance(instant.marks, { ...profile, name: String(r.name ?? ""), primaryConcern: r.primary_concern ? String(r.primary_concern) : null });
+    items.push({ key: String(r.key), name: String(r.name ?? ""), at: new Date(String(r.at)).toISOString(), modelRead: scores !== null, pending: !tried.has(String(r.key)) && (scores === null || (Boolean(trained) && !area)), glance, ...profile, ...instant });
   }
   // the graded photos have no age or answers, so this is the weakest form of the rules
   return {

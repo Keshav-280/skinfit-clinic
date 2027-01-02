@@ -7,6 +7,7 @@ import { scans, users } from "@/src/db/schema";
 import { firstGrades } from "@/src/lib/aiGrade/store";
 import { getSessionUserId } from "@/src/lib/auth/get-session";
 import { skinTypeCode } from "@/src/lib/report/priorities";
+import { gradeGlance } from "@/src/lib/report/glanceLibrary";
 import { formatScanDateShort } from "@/src/lib/report/updateReportTemplates";
 import {
   firstLookIsBuilding,
@@ -58,8 +59,6 @@ export default async function FirstLookPage() {
   const written = firstLookGlance(review.firstLook);
   if (!written) void scheduleFirstLook(userId, review);
   const building = !written && firstLookIsBuilding(review.id);
-  // Nothing personal could be written: show the basic routine rather than nothing.
-  const glance = written ?? (building ? null : routineFallbackGlance());
 
   const hasFront = review.pending ? posePhotos(review.pending).front != null : false;
 
@@ -70,7 +69,14 @@ export default async function FirstLookPage() {
     return { marks: null, work: undefined };
   });
   if (work) after(() => work().catch((e) => console.error("[first grades]", e)));
-  const [profile] = await db.select({ age: users.age }).from(users).where(eq(users.id, userId)).limit(1);
+  const [profile] = await db
+    .select({ name: users.name, age: users.age, concerns: users.concerns, primaryConcern: users.primaryConcern })
+    .from(users)
+    .where(eq(users.id, userId))
+    .limit(1);
+  // Written from the same grades as shown beside it. Without grades, the earlier text or the basic routine.
+  const fromGrades = marks && profile ? gradeGlance(marks, { ...profile, concerns: profile.concerns ?? [] }) : null;
+  const glance = fromGrades ?? (work && hasFront ? null : written ?? (building ? null : routineFallbackGlance()));
   // acne marks graded C or D count as a low mark score in the clinic's skin type rule
   const skinType = marks?.scars ? skinTypeCode(marks.scars === "C" || marks.scars === "D" ? 0 : 100, profile?.age) : null;
 
@@ -82,7 +88,7 @@ export default async function FirstLookPage() {
       skinType={skinType}
       grades={marks}
       glance={glance}
-      building={building || Boolean(work)}
+      building={Boolean(work) || (!fromGrades && building)}
     />
   );
 }

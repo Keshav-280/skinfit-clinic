@@ -1578,7 +1578,7 @@
     },
     {
       "id": "ADVICE-TABLE-AND-FROZEN-REPORT",
-      "title": "Advice in the report glance and the first look comes from one clinic advice table (6 areas x 5 levels), not from the AI, so the same results always read the same; the lines the code works out are saved with the report and never change after release",
+      "title": "Advice in the report glance comes from one clinic advice table (6 areas x 5 levels) and in the first look from the clinic's grade library (5 concerns x A to D, founder 2 January 2027), not from the AI, so the same results always read the same; the lines the code works out are saved with the report and never change after release",
       "source": "Founder, 17 December 2026: two people with the same concern must not get different advice, and a saved report must not change",
       "checks": [
         { "type": "present", "file": "src/lib/report/adviceLibrary.ts", "pattern": "export const ADVICE" },
