@@ -2,9 +2,9 @@ import type { AreaGrades } from "@/src/lib/aiGrade/area";
 import { CONCERNS, type Marks } from "@/src/lib/grading/rules";
 
 /**
- * A first grade to show at once, before staff have scored a scan. It is meant to be sensible rather
- * than exact: only acne, where the model agrees well with hand grades, may use the whole A to D range.
- * The others stay away from the far ends, so they cannot call a clear face severe or the reverse. Pure.
+ * A first grade to show at once, before staff have scored a scan. It is meant to be believable rather
+ * than exact. Every concern may use A to D, handed out about as often as in the hand grades (founder,
+ * 2 January 2027). Pure.
  */
 export type Cuts = [number, number, number];
 export type Scores = Record<string, number | null | undefined>;
@@ -91,14 +91,23 @@ export function fitCuts(items: Array<{ score: number; grade: number }>): Cuts {
   return cuts;
 }
 
+/** Cut-offs that hand out A to D about as often as the hand grades do. */
+export function spreadCuts(items: Array<{ score: number; grade: number }>): Cuts {
+  const scores = items.map((i) => i.score).sort((a, b) => a - b);
+  const cut = (level: number) => {
+    const below = items.filter((i) => i.grade <= level).length;
+    if (below <= 0) return -Infinity;
+    return below >= scores.length ? Infinity : (scores[below - 1]! + scores[below]!) / 2;
+  };
+  return [cut(0), cut(1), cut(2)];
+}
+
 const gradeFor = (score: number | null, cuts: Cuts | undefined) => (score === null || !cuts ? null : cuts.filter((c) => score > c).length);
-const within = (g: number, low: number, high: number) => Math.min(high, Math.max(low, g));
-const A = 0, B = 1, C = 2, D = 3;
+const A = 0, B = 1, C = 2;
 
 /**
- * `area` holds the grades read from close views of the face areas. Where there is one it replaces the
- * stand-in rule, still kept away from D (and for scars and pigmentation from A), as there were too few
- * hand grades at the ends to trust it there.
+ * `area` holds the grades read from close views of the face areas; where there is one it replaces
+ * the stand-in rule.
  */
 export function instantGrades(scores: Scores, fitted: Fitted, profile: Profile, area: AreaGrades = {}): Instant {
   const concerns = profile.concerns ?? [];
@@ -112,29 +121,25 @@ export function instantGrades(scores: Scores, fitted: Fitted, profile: Profile, 
   grade.acne = acne !== null ? [acne, "model"] : [saysStrong("acne") ? C : B, "default"];
 
   const pig = read("pigmentation");
-  grade.pigmentation = saysStrong("pigmentation") ? [C, "their answer"] : pig !== null ? [within(pig, B, C), "model"] : [B, "default"];
+  grade.pigmentation = pig !== null ? [pig, "model"] : [B, "default"];
 
   grade.under_eye = age !== null && age >= 40 ? [C, "age"] : [B, "default"];
 
-  let ageing: [number, string];
   const wrinkles = read("ageing");
   if (age !== null) {
     let g = age < 30 ? A : age < 45 ? B : C;
     // the model may move a young face up one step, never further
     if (g === A && wrinkles !== null && wrinkles >= C) g = B;
-    ageing = [g, g === B && age < 30 ? "age and model" : "age"];
-  } else ageing = wrinkles !== null ? [within(wrinkles, A, C), "model"] : [B, "default"];
-  if (ageing[0] === A && concerns.includes("ageing")) ageing = [B, "their answer"];
-  grade.ageing = ageing;
+    grade.ageing = [g, g === B && age < 30 ? "age and model" : "age"];
+  } else grade.ageing = wrinkles !== null ? [wrinkles, "model"] : [B, "default"];
 
-  grade.scars = grade.acne[0] >= C && grade.acne[0] <= D ? [C, "acne grade"] : [B, "default"];
+  grade.scars = grade.acne[0] >= C ? [C, "acne grade"] : [B, "default"];
 
-  const views = "face areas";
-  if (area.pigmentation !== undefined && !saysStrong("pigmentation")) grade.pigmentation = [within(area.pigmentation, B, C), views];
-  if (area.under_eye !== undefined) grade.under_eye = [within(area.under_eye, A, C), views];
-  if (area.scars !== undefined) grade.scars = [within(area.scars, B, C), views];
-  if (area.ageing !== undefined)
-    grade.ageing = area.ageing === A && concerns.includes("ageing") ? [B, "their answer"] : [within(area.ageing, A, C), views];
+  for (const [key] of CONCERNS) if (area[key] !== undefined) grade[key] = [area[key]!, "face areas"];
+
+  // what the patient told us is never contradicted outright
+  if (saysStrong("pigmentation") && grade.pigmentation![0] < C) grade.pigmentation = [C, "their answer"];
+  if (grade.ageing![0] === A && concerns.includes("ageing")) grade.ageing = [B, "their answer"];
 
   const marks: Marks = {}, from: Record<string, string> = {};
   for (const [key] of CONCERNS) {

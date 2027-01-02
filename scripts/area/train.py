@@ -71,6 +71,21 @@ def fit_cuts(scores, grades):
     return cuts
 
 
+def spread_cuts(scores, grades):
+    """Cut-offs that hand out A to D about as often as the hand grades do. Fewest-error cut-offs
+    put nearly every face in the middle grade (founder, 2 January 2027: use all four)."""
+    ordered, cuts, below = sorted(scores), [], 0
+    for level in (0, 1, 2):
+        below += sum(1 for g in grades if g == level)
+        if below <= 0:
+            cuts.append(float("-inf"))
+        elif below >= len(ordered):
+            cuts.append(float("inf"))
+        else:
+            cuts.append((ordered[below - 1] + ordered[below]) / 2)
+    return cuts
+
+
 def grade_for(score, cuts):
     return sum(score > c for c in cuts)
 
@@ -105,7 +120,7 @@ def new_grades(x, y, people):
             for j in range(5):
                 if (inner == j).any():
                     guess[inner == j] = ridge(xt[inner != j], yt[inner != j], xt[inner == j], lam)
-            cuts = fit_cuts(guess.tolist(), yt.astype(int).tolist())
+            cuts = spread_cuts(guess.tolist(), yt.astype(int).tolist())
             error = sum(abs(grade_for(s, cuts) - t) for s, t in zip(guess, yt))
             if best is None or error < best[0]:
                 best = (error, lam, cuts)
@@ -132,7 +147,7 @@ def final_layer(x, y, people):
         for j in range(5):
             if (fold == j).any():
                 guess[fold == j] = ridge(x[fold != j], y[fold != j], x[fold == j], lam)
-        cuts = fit_cuts(guess.tolist(), y.astype(int).tolist())
+        cuts = spread_cuts(guess.tolist(), y.astype(int).tolist())
         error = sum(abs(grade_for(s, cuts) - t) for s, t in zip(guess, y))
         if best is None or error < best[0]:
             best = (error, lam, cuts)

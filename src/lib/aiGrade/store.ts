@@ -2,7 +2,7 @@ import "server-only";
 import { sql } from "drizzle-orm";
 import { db } from "@/src/db";
 import { areaGrades, type AreaGrades, type AreaModel, type CropNumbers } from "@/src/lib/aiGrade/area";
-import { fitCuts, instantGrades, modelOnly, modelScore, worstGap, type Fitted, type Scores } from "@/src/lib/aiGrade/instant";
+import { instantGrades, modelOnly, modelScore, spreadCuts, worstGap, type Fitted, type Scores } from "@/src/lib/aiGrade/instant";
 import { AI_RULES, agreement, readAnswer } from "@/src/lib/aiGrade/rules";
 import { getFaceAnalysisServiceSecret } from "@/src/lib/faceAnalysisEnv";
 import { runFaceAnalysisService } from "@/src/lib/faceAnalysisInference";
@@ -260,7 +260,7 @@ function cutsFrom(graded: Array<{ staff: Marks; scores: Scores }>): Fitted {
       .map((g) => ({ score: modelScore[key](g.scores), grade: "ABCD".indexOf(g.staff[key] ?? "-") }))
       .filter((i): i is { score: number; grade: number } => i.score !== null && i.grade >= 0);
     // too few grades would give cut-offs that mean nothing
-    if (items.length >= 30) out[key] = fitCuts(items);
+    if (items.length >= 30) out[key] = spreadCuts(items);
   }
   return out;
 }
@@ -316,13 +316,24 @@ async function gradeAreas(key: string, trained: { id: number; model: AreaModel }
 }
 
 let reading = false;
-/** Run after the page has answered: one scan at a time, as each takes some seconds. */
-export async function readAreas(keys: string[]): Promise<void> {
+/* scans already tried since the server started, so a photo the model cannot read is not waited for again and again */
+const tried = new Set<string>();
+/** Run after the page has answered: one scan at a time, as each can take minutes on this server. */
+export async function readPending(keys: string[]): Promise<void> {
   if (reading) return;
   reading = true;
   try {
     const trained = await areaModel();
-    if (trained) for (const key of keys) await gradeAreas(key, trained).catch((e) => console.error("[instant grade]", key, e instanceof Error ? e.message : e));
+    for (const key of keys) {
+      const r = await scan(key);
+      const ref = r ? refsOf(r)[0] : undefined;
+      if (ref) await scanScores(key, ref);
+      if (trained) {
+        const [done] = await rows(sql`SELECT 1 AS x FROM grade_area_scores WHERE key = ${key} AND model_id = ${trained.id}`);
+        if (!done) await gradeAreas(key, trained).catch((e) => console.error("[instant grade]", key, e instanceof Error ? e.message : e));
+      }
+      tried.add(key);
+    }
   } finally {
     reading = false;
   }
@@ -342,17 +353,19 @@ export async function instantOverview() {
   // the At a glance text the patient saw on their first look, where the scan has one
   const looks = await rows(sql`SELECT 'r:' || id AS key, first_look FROM scan_reviews WHERE first_look IS NOT NULL`);
   const glanceByKey = new Map(looks.map((l) => [String(l.key), isFirstLookText(l.first_look) ? firstLookGlance(l.first_look) : null]));
+  // only what is already worked out: the model is far too slow to run while the page waits
+  const read = await rows(sql`SELECT photo_id, scores FROM grade_model_scores WHERE photo_id LIKE 'r:%' OR photo_id LIKE 's:%'`);
+  const scoresByKey = new Map(read.map((k) => [String(k.photo_id), k.scores as Scores]));
   const items = [];
   for (const r of found) {
-    const ref = refsOf(r)[0];
-    const scores = ref ? await scanScores(String(r.key), ref) : null;
+    const scores = scoresByKey.get(String(r.key)) ?? null;
     const profile = {
       age: r.age === null ? null : Number(r.age),
       concerns: Array.isArray(r.concerns) ? (r.concerns as string[]) : [],
       severity: r.concern_severity ? String(r.concern_severity) : null,
     };
     const area = areaByKey.get(String(r.key));
-    items.push({ key: String(r.key), name: String(r.name ?? ""), at: new Date(String(r.at)).toISOString(), modelRead: scores !== null, areasPending: Boolean(trained) && !area, glance: glanceByKey.get(String(r.key)) ?? null, ...profile, ...instantGrades(scores ?? {}, fitted, profile, area) });
+    items.push({ key: String(r.key), name: String(r.name ?? ""), at: new Date(String(r.at)).toISOString(), modelRead: scores !== null, pending: !tried.has(String(r.key)) && (scores === null || (Boolean(trained) && !area)), glance: glanceByKey.get(String(r.key)) ?? null, ...profile, ...instantGrades(scores ?? {}, fitted, profile, area) });
   }
   // the graded photos have no age or answers, so this is the weakest form of the rules
   return {

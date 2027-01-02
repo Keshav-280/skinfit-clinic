@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fitCuts, instantGrades, modelOnly, worstGap, type Fitted } from "./instant";
+import { fitCuts, instantGrades, modelOnly, spreadCuts, worstGap, type Fitted } from "./instant";
 
 const fitted: Fitted = { acne: [1.5, 2.5, 3.5], pigmentation: [1.5, 2.5, 3.5], ageing: [1.5, 2.5, 3.5] };
 
@@ -8,23 +8,32 @@ describe("instant grades", () => {
     expect(fitCuts([1, 2, 3, 4].map((score, grade) => ({ score, grade })))).toEqual([1.5, 2.5, 3.5]);
   });
 
-  it("lets acne use A to D and keeps pigmentation, under-eye and scars at B or C", () => {
+  it("lets every concern the model or face areas read use A to D", () => {
     for (const score of [1, 5]) {
       const g = instantGrades({ active_acne: score, pigmentation_model: score }, fitted, {}).marks;
       expect(g.acne).toBe(score === 1 ? "A" : "D");
-      expect(g.pigmentation).toBe(score === 1 ? "B" : "C");
-      expect(g.under_eye).toBe("B");
-      expect(g.scars).toBe(score === 1 ? "B" : "C");
+      expect(g.pigmentation).toBe(score === 1 ? "A" : "D");
+    }
+    for (const [grade, letter] of [[0, "A"], [3, "D"]] as const) {
+      const g = instantGrades({}, fitted, {}, { pigmentation: grade, under_eye: grade, ageing: grade, scars: grade }).marks;
+      expect([g.pigmentation, g.under_eye, g.ageing, g.scars]).toEqual([letter, letter, letter, letter]);
     }
   });
 
-  it("grades ageing by age, never D", () => {
+  it("hands out grades as often as the hand grades do, even from weak scores", () => {
+    const items = [0, 0, 1, 1, 2, 2, 3, 3].map((grade, i) => ({ score: 2 + i / 100, grade }));
+    const cuts = spreadCuts(items);
+    const said = items.map((i) => cuts.filter((c) => i.score > c).length);
+    expect(said).toEqual([0, 0, 1, 1, 2, 2, 3, 3]);
+  });
+
+  it("grades ageing by age when the face areas are not read", () => {
     const old = { wrinkle_severity: 5, sagging_volume: 5 };
     expect(instantGrades(old, fitted, { age: 22 }).marks.ageing).toBe("B");
     expect(instantGrades({}, fitted, { age: 22 }).marks.ageing).toBe("A");
     expect(instantGrades({}, fitted, { age: 35 }).marks.ageing).toBe("B");
     expect(instantGrades(old, fitted, { age: 60 }).marks.ageing).toBe("C");
-    expect(instantGrades(old, fitted, {}).marks.ageing).toBe("C");
+    expect(instantGrades(old, fitted, {}).marks.ageing).toBe("D");
   });
 
   it("reads the model alone once there are enough hand grades, and measures the gap", () => {

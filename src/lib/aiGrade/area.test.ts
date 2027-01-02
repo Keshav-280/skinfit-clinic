@@ -13,11 +13,11 @@ describe("face-area grades", () => {
     expect(areaGrades({ eye_r: crop(1) }, model)).toEqual({});
   });
 
-  it("never shows D for the areas read this way, and never A for scars or pigmentation", () => {
+  it("shows the face-area grades across the whole A to D range", () => {
     const high = instantGrades({}, {}, { age: 22 }, { under_eye: 3, ageing: 3, scars: 3, pigmentation: 3 }).marks;
-    expect([high.under_eye, high.ageing, high.scars, high.pigmentation]).toEqual(["C", "C", "C", "C"]);
+    expect([high.under_eye, high.ageing, high.scars, high.pigmentation]).toEqual(["D", "D", "D", "D"]);
     const low = instantGrades({}, {}, {}, { under_eye: 0, ageing: 0, scars: 0, pigmentation: 0 }).marks;
-    expect([low.under_eye, low.ageing, low.scars, low.pigmentation]).toEqual(["A", "A", "B", "B"]);
+    expect([low.under_eye, low.ageing, low.scars, low.pigmentation]).toEqual(["A", "A", "A", "A"]);
   });
 
   it("cuts new photos exactly as the training pictures were cut", () => {

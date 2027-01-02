@@ -45,7 +45,7 @@ const tabs=()=>"<p>"+tab(view==="set","view","set","Photo set")+tab(view==="scan
 const agreeRows=(list)=>list.map((a)=>"<tr><td>"+a.label+"</td><td>"+a.photos+"</td><td>"+pct(a.same,a.photos)+"</td><td>"+pct(a.withinOne,a.photos)+"</td><td>"+(a.severe?a.severeMissed+" of "+a.severe:"-")+"</td></tr>").join("");
 function instantCard(s){
   const about=[s.age?"Age "+s.age:"No age",s.concerns.length?"Chose: "+s.concerns.join(", "):"No concern chosen",s.severity||""].filter(Boolean).join(". ");
-  const head="<b>"+esc(s.name)+"</b><p>"+new Date(s.at).toLocaleString("en-IN",{timeZone:"Asia/Kolkata",dateStyle:"medium",timeStyle:"short"})+"</p><p>"+esc(about)+"</p>"+(s.modelRead?"":'<p class="bad">The model could not read this photo, so these come from age and answers only.</p>')+(s.areasPending?"<p>The face areas are still being read. Press Instant grade again in a minute.</p>":"");
+  const head="<b>"+esc(s.name)+"</b><p>"+new Date(s.at).toLocaleString("en-IN",{timeZone:"Asia/Kolkata",dateStyle:"medium",timeStyle:"short"})+"</p><p>"+esc(about)+"</p>"+(s.pending?"<p>The model is still reading this photo. These grades will change, and the page updates by itself.</p>":s.modelRead?"":'<p class="bad">The model could not read this photo, so these come from age and answers only.</p>');
   const body="<table><tr><th></th><th>Instant</th><th>From</th></tr>"+D.concerns.map(([k,l])=>"<tr><td>"+l+'</td><td><span class="g">'+s.marks[k]+"</span></td><td>"+esc(s.from[k])+"</td></tr>").join("")+"</table>";
   const glance=s.glance?"<h3>At a glance</h3>"+(s.glance.intro?"<p>"+esc(s.glance.intro)+"</p>":"")+s.glance.lines.map((l)=>"<p><b>"+esc(l.label)+"</b><br>"+esc(l.text).replace(/\\n/g,"<br>")+"</p>").join(""):"<p>No At a glance text is saved for this scan.</p>";
   return '<div class="card scan"><img loading="lazy" alt="Face photo" src="/api/ai-grades/photo?key='+encodeURIComponent(s.key)+'"><div>'+head+body+glance+"</div></div>";
@@ -105,5 +105,5 @@ document.addEventListener("click",async(e)=>{
     if(b.dataset.ok){const s=O.items.find((x)=>x.key===b.dataset.ok);const marks={};D.concerns.forEach(([k])=>{if(chosen(s,k))marks[k]=chosen(s,k)});await api({action:"staff",key:s.key,marks});delete picks[s.key];return load()}
   }catch(err){alert("Could not save. Try again.")}
 });
-load();setInterval(()=>{if(!document.hidden&&view!=="instant"&&view!=="compare")load()},15000);
+load();setInterval(()=>{if(!document.hidden&&view!=="compare"&&(view!=="instant"||(O&&O.view==="instant"&&O.items.some((i)=>i.pending))))load()},15000);
 </script></body></html>`;
